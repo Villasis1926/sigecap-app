@@ -2963,28 +2963,46 @@
       for (let r = 0; r < maxScan; r++) {
         const fila = matrix[r];
         if (!Array.isArray(fila)) continue;
-        let d = -1, n = -1, ap = -1, apP = -1, apM = -1, nSolo = -1, cg = -1;
+        let d = -1, nP1 = -1, nP3 = -1, ap = -1, apP = -1, apM = -1, nSolo = -1, cg = -1;
         for (let c = 0; c < fila.length; c++) {
           const colNorm = normalizarEncabezadoExcel(fila[c]);
           if (!colNorm) continue;
           if ((colNorm === "dni" || colNorm === "nro dni" || colNorm === "n dni" || colNorm === "numero dni" || colNorm === "numero de dni" || colNorm === "documento" || colNorm === "nro documento" || colNorm === "doc identidad" || colNorm === "documento de identidad") && d === -1) {
             d = c;
-          } else if ((colNorm === "nombre y apellidos" || colNorm === "nombres y apellidos" || colNorm === "apellidos y nombres" || colNorm === "apellido y nombre" || colNorm === "nombre completo" || colNorm === "trabajador" || colNorm === "personal" || colNorm === "colaborador" || colNorm === "empleado") && n === -1) {
-            n = c;
-          } else if ((colNorm === "apellido paterno" || colNorm === "ap paterno") && apP === -1) {
+          } else if (
+            (
+              colNorm === "nombre y apellidos" ||
+              colNorm === "nombres y apellidos" ||
+              colNorm === "apellidos y nombres" ||
+              colNorm === "apellido y nombre" ||
+              colNorm === "nombre y apellido" ||
+              colNorm === "apellidos nombres" ||
+              colNorm === "nombres apellidos" ||
+              colNorm === "nombre completo" ||
+              colNorm === "nombres completos" ||
+              (colNorm.includes("nombre") && colNorm.includes("apellido"))
+            ) && nP1 === -1
+          ) {
+            nP1 = c;
+          } else if ((colNorm === "apellido paterno" || colNorm === "ap paterno" || colNorm === "primer apellido") && apP === -1) {
             apP = c;
-          } else if ((colNorm === "apellido materno" || colNorm === "ap materno") && apM === -1) {
+          } else if ((colNorm === "apellido materno" || colNorm === "ap materno" || colNorm === "segundo apellido") && apM === -1) {
             apM = c;
           } else if ((colNorm === "apellidos" || colNorm === "apellido") && ap === -1) {
             ap = c;
-          } else if ((colNorm === "nombres" || colNorm === "nombre") && nSolo === -1) {
+          } else if ((colNorm === "nombres" || colNorm === "nombre" || colNorm === "primer nombre") && nSolo === -1) {
             nSolo = c;
+          } else if ((colNorm === "trabajador" || colNorm === "colaborador" || colNorm === "empleado" || colNorm === "nombre trabajador" || colNorm === "nombre del trabajador") && nP3 === -1) {
+            nP3 = c;
           } else if ((colNorm === "cargo" || colNorm === "cargos" || colNorm === "puesto" || colNorm === "puestos" || colNorm === "area cargo" || colNorm === "ocupacion" || colNorm === "posicion") && cg === -1) {
             cg = c;
           }
         }
 
-        const tieneNombre = (n !== -1) || (nSolo !== -1) || (ap !== -1) || (apP !== -1);
+        const tieneSeparados = (apP !== -1 || apM !== -1 || ap !== -1) && nSolo !== -1;
+        const nFinal = nP1 !== -1 ? nP1 : (!tieneSeparados && nSolo === -1 ? nP3 : -1);
+        const tieneNombre = (nFinal !== -1) || tieneSeparados || (nSolo !== -1) || (ap !== -1) || (apP !== -1);
+
         const encontrados = [d !== -1, tieneNombre, cg !== -1].filter(Boolean).length;
         if (encontrados > mejorConteo) {
           mejorConteo = encontrados;
@@ -2996,7 +3014,7 @@
         if (d !== -1 && tieneNombre && cg !== -1) {
           filaHeader = r;
           idxDni = d;
-          idxNombres = n;
+          idxNombres = nFinal;
           idxApellidos = ap;
           idxApPat = apP;
           idxApMat = apM;
@@ -3112,7 +3130,8 @@
 
           actualizarProgresoPersonal(100, `Completado (${totalProcesados.toLocaleString("es-PE")} trabajadores)`);
           await cargarMaestrosServidor();
-          alert(`✅ Cargados ${totalProcesados.toLocaleString("es-PE")} trabajadores correctamente.`);
+          const ej = items[0];
+          alert(`✅ Cargados ${totalProcesados.toLocaleString("es-PE")} trabajadores correctamente.\nEjemplo leído: ${ej.dni} | ${ej.nombres} | ${ej.cargo}`);
         } catch (err) {
           actualizarProgresoPersonal(100, "Error en la carga");
           alert("❌ No se pudo completar la carga de Personal: " + err.message);
