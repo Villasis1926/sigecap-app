@@ -16,12 +16,13 @@ from openpyxl.styles import Font, PatternFill
 
 try:
     import psycopg2
-    from psycopg2.extras import RealDictCursor
+    from psycopg2.extras import RealDictCursor, execute_values
     HAS_PSYCOPG2 = True
     DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg2.IntegrityError)
 except ImportError:
     psycopg2 = None
     RealDictCursor = None
+    execute_values = None
     HAS_PSYCOPG2 = False
     DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 
@@ -43,8 +44,11 @@ USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
 
 def _normalizar_pg_url(url: str) -> str:
+    url = (url or "").strip().strip('"').strip("'")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
+    # Quitar channel_binding=require que falla en algunas versiones de libpq en Windows
+    url = re.sub(r"([?&])channel_binding=[^&]*&?", r"\1", url).rstrip("?&")
     if "sslmode=" not in url:
         sep = "&" if "?" in url else "?"
         url = f"{url}{sep}sslmode=require"
@@ -558,18 +562,40 @@ def get_maestros():
 
 @app.post("/api/maestros/personal")
 def add_personal(items: List[PersonalItem]):
-    conn = get_db()
-    sql = (
-        "INSERT INTO maestro_personal (dni, nombres, cargo) VALUES (?, ?, ?) "
-        "ON CONFLICT (dni) DO UPDATE SET nombres = EXCLUDED.nombres, cargo = EXCLUDED.cargo"
-        if conn.is_pg
-        else "INSERT OR REPLACE INTO maestro_personal (dni, nombres, cargo) VALUES (?, ?, ?)"
-    )
+    unicos = {}
     for it in items:
-        conn.execute(sql, (it.dni.strip(), it.nombres.strip(), it.cargo.strip()))
+        dni = (it.dni or "").strip()
+        if not dni:
+            continue
+        unicos[dni] = (dni, (it.nombres or "").strip(), (it.cargo or "").strip())
+
+    lote = list(unicos.values())
+    if not lote:
+        return {"ok": True, "procesados": 0}
+
+    conn = get_db()
+    if conn.is_pg and execute_values is not None:
+        raw_cur = conn._conn.cursor()
+        execute_values(
+            raw_cur,
+            """INSERT INTO maestro_personal (dni, nombres, cargo) VALUES %s
+               ON CONFLICT (dni) DO UPDATE SET nombres = EXCLUDED.nombres, cargo = EXCLUDED.cargo""",
+            lote,
+            page_size=300,
+        )
+        raw_cur.close()
+    else:
+        sql = (
+            "INSERT INTO maestro_personal (dni, nombres, cargo) VALUES (?, ?, ?) "
+            "ON CONFLICT (dni) DO UPDATE SET nombres = EXCLUDED.nombres, cargo = EXCLUDED.cargo"
+            if conn.is_pg
+            else "INSERT OR REPLACE INTO maestro_personal (dni, nombres, cargo) VALUES (?, ?, ?)"
+        )
+        for row in lote:
+            conn.execute(sql, row)
     conn.commit()
     conn.close()
-    return {"ok": True}
+    return {"ok": True, "procesados": len(lote)}
 
 
 @app.post("/api/maestros/temas")

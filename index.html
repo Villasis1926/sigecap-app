@@ -956,14 +956,56 @@
         </div>
 
         <div id="subPersonal" class="maestro-sub bg-white p-5 rounded-xl border space-y-4">
-          <h3 class="font-bold text-sm text-emerald-800">Maestro de Personal</h3>
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-sm text-emerald-800">Maestro de Personal (DNI / Nombre y apellidos / Cargo)</h3>
+              <p class="text-[11px] text-gray-500">Al cargar un Excel, el sistema reconoce únicamente los encabezados <b>DNI</b>, <b>Nombre y apellidos</b> y <b>Cargo</b> (sin importar tildes, mayúsculas o minúsculas).</p>
+            </div>
+            <div class="flex flex-col items-stretch sm:items-end">
+              <label class="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-2 rounded-lg text-xs font-bold text-center">
+                📥 Cargar Excel Personal (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarExcelPersonal(event)" class="hidden" />
+              </label>
+
+              <!-- Indicador de progreso y % para carga de Personal -->
+              <div id="estadoCargaPersonal" class="hidden mt-1.5 w-full min-w-[225px] bg-blue-50/80 border border-blue-200 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold text-blue-900 mb-1">
+                  <span id="textoEstadoPersonal">Leyendo archivo...</span>
+                  <span id="porcentajePersonal">0%</span>
+                </div>
+                <div class="w-full bg-blue-200/80 rounded-full h-1.5 overflow-hidden">
+                  <div id="barraProgresoPersonal" class="bg-blue-700 h-1.5 rounded-full transition-all duration-150" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
             <input type="text" id="mPersDni" placeholder="DNI" class="border rounded px-3 py-2 text-xs" />
-            <input type="text" id="mPersNombres" placeholder="Nombres" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mPersNombres" placeholder="Nombre y apellidos" class="border rounded px-3 py-2 text-xs" />
             <input type="text" id="mPersCargo" placeholder="Cargo" class="border rounded px-3 py-2 text-xs" />
-            <button onclick="guardarPersonalManual()" class="bg-emerald-700 text-white rounded px-4 py-2 text-xs font-bold">+ Guardar</button>
+            <button type="button" onclick="guardarPersonalManual()" class="bg-emerald-700 hover:bg-emerald-800 text-white rounded px-4 py-2 text-xs font-bold">+ Guardar</button>
           </div>
-          <input type="file" accept=".xlsx,.xls" onchange="importarExcelPersonal(event)" class="text-xs" />
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input type="text" id="filtroMaestroPersonal" oninput="renderTablaMaestroPersonal()"
+              placeholder="🔍 Buscar por DNI, nombre y apellidos o cargo..."
+              class="flex-1 min-w-[220px] border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+            <span id="contadorMaestroPersonal" class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">0 trabajadores</span>
+          </div>
+
+          <div class="max-h-64 overflow-y-auto border rounded-lg">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-gray-100 border-b sticky top-0">
+                <tr>
+                  <th class="p-2.5 font-bold text-gray-700 w-[20%]">DNI</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-[45%]">Nombre y apellidos</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-[35%]">Cargo</th>
+                </tr>
+              </thead>
+              <tbody id="tablaMaestroPersonal"></tbody>
+            </table>
+          </div>
         </div>
 
         <div id="subTemas" class="maestro-sub hidden bg-white p-5 rounded-xl border space-y-4">
@@ -2633,9 +2675,45 @@
         : `<tr><td colspan="8" class="p-6 text-center text-gray-400">No hay actas registradas en el servidor.</td></tr>`;
     }
 
+    function renderTablaMaestroPersonal() {
+      const tbody = document.getElementById("tablaMaestroPersonal");
+      const cntEl = document.getElementById("contadorMaestroPersonal");
+      if (!tbody) return;
+
+      const filtroEl = document.getElementById("filtroMaestroPersonal");
+      const q = normalizarTexto(filtroEl ? filtroEl.value : "");
+      const lista = (maestrosData.personal || []).filter(p => {
+        if (!q) return true;
+        return normalizarTexto(`${p.dni} ${p.nombres} ${p.cargo}`).includes(q);
+      });
+
+      if (cntEl) {
+        cntEl.textContent = `${lista.length.toLocaleString("es-PE")} trabajador${lista.length === 1 ? "" : "es"}`;
+      }
+
+      if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-gray-400">Sin trabajadores registrados</td></tr>`;
+        return;
+      }
+
+      const limite = 500;
+      const visibles = lista.slice(0, limite);
+      const aviso = lista.length > limite
+        ? `<tr class="bg-amber-50"><td colspan="3" class="p-2 text-center text-[11px] font-semibold text-amber-800">Mostrando los primeros ${limite} de ${lista.length.toLocaleString("es-PE")} trabajadores. Use el buscador para filtrar.</td></tr>`
+        : "";
+
+      tbody.innerHTML = visibles.map(p => `
+        <tr class="border-b hover:bg-gray-50">
+          <td class="p-2 font-mono font-semibold">${escapeHtmlAttr(p.dni || "")}</td>
+          <td class="p-2">${escapeHtmlAttr(p.nombres || "")}</td>
+          <td class="p-2">${escapeHtmlAttr(p.cargo || "")}</td>
+        </tr>`).join("") + aviso;
+    }
+
     async function cargarMaestrosServidor() {
       const res = await fetch("/api/maestros", { cache: "no-store" });
       maestrosData = await res.json();
+      renderTablaMaestroPersonal();
       document.getElementById("listaTemasMaestro").innerHTML = maestrosData.temas.map(t => `<option value="${t.tema}">`).join("");
       document.getElementById("tablaMaestroTemas").innerHTML = maestrosData.temas.length
         ? maestrosData.temas.map(t => `
@@ -2797,9 +2875,13 @@
       const dni = document.getElementById("mPersDni").value.trim();
       const nombres = document.getElementById("mPersNombres").value.trim();
       const cargo = document.getElementById("mPersCargo").value.trim();
-      if (!dni || !nombres) return alert("Complete DNI y Nombres");
+      if (!dni || !nombres) return alert("Complete DNI y Nombre y apellidos");
       await fetch("/api/maestros/personal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify([{ dni, nombres, cargo }]) });
-      alert("Personal guardado"); cargarMaestrosServidor();
+      document.getElementById("mPersDni").value = "";
+      document.getElementById("mPersNombres").value = "";
+      document.getElementById("mPersCargo").value = "";
+      alert("Personal guardado");
+      cargarMaestrosServidor();
     }
 
     async function guardarTemaManual() {
@@ -2840,12 +2922,213 @@
       reader.readAsBinaryString(file);
     }
 
+    function actualizarProgresoPersonal(porcentaje, mensaje = "Cargando Personal...") {
+      const box = document.getElementById("estadoCargaPersonal");
+      const pctEl = document.getElementById("porcentajePersonal");
+      const txtEl = document.getElementById("textoEstadoPersonal");
+      const barEl = document.getElementById("barraProgresoPersonal");
+
+      const pctClamp = Math.min(100, Math.max(0, Math.round(porcentaje)));
+      box.classList.remove("hidden");
+      pctEl.textContent = `${pctClamp}%`;
+      txtEl.textContent = mensaje;
+      barEl.style.width = `${pctClamp}%`;
+    }
+
+    function ocultarProgresoPersonal() {
+      setTimeout(() => {
+        document.getElementById("estadoCargaPersonal").classList.add("hidden");
+        document.getElementById("barraProgresoPersonal").style.width = "0%";
+        document.getElementById("porcentajePersonal").textContent = "0%";
+      }, 1500);
+    }
+
+    function extraerFilasPersonalDesdeMatriz(matrix) {
+      if (!Array.isArray(matrix) || matrix.length === 0) {
+        return { ok: false, items: [], faltantes: ["DNI", "Nombre y apellidos", "Cargo"], muestra: [] };
+      }
+
+      let filaHeader = -1;
+      let idxDni = -1;
+      let idxNombres = -1;
+      let idxApellidos = -1;
+      let idxApPat = -1;
+      let idxApMat = -1;
+      let idxNomSolo = -1;
+      let idxCargo = -1;
+      let mejorConteo = -1;
+      let mejoresFaltantes = ["DNI", "Nombre y apellidos", "Cargo"];
+
+      const maxScan = Math.min(matrix.length, 40);
+      for (let r = 0; r < maxScan; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        let d = -1, n = -1, ap = -1, apP = -1, apM = -1, nSolo = -1, cg = -1;
+        for (let c = 0; c < fila.length; c++) {
+          const colNorm = normalizarEncabezadoExcel(fila[c]);
+          if (!colNorm) continue;
+          if ((colNorm === "dni" || colNorm === "nro dni" || colNorm === "n dni" || colNorm === "numero dni" || colNorm === "numero de dni" || colNorm === "documento" || colNorm === "nro documento" || colNorm === "doc identidad" || colNorm === "documento de identidad") && d === -1) {
+            d = c;
+          } else if ((colNorm === "nombre y apellidos" || colNorm === "nombres y apellidos" || colNorm === "apellidos y nombres" || colNorm === "apellido y nombre" || colNorm === "nombre completo" || colNorm === "trabajador" || colNorm === "personal" || colNorm === "colaborador" || colNorm === "empleado") && n === -1) {
+            n = c;
+          } else if ((colNorm === "apellido paterno" || colNorm === "ap paterno") && apP === -1) {
+            apP = c;
+          } else if ((colNorm === "apellido materno" || colNorm === "ap materno") && apM === -1) {
+            apM = c;
+          } else if ((colNorm === "apellidos" || colNorm === "apellido") && ap === -1) {
+            ap = c;
+          } else if ((colNorm === "nombres" || colNorm === "nombre") && nSolo === -1) {
+            nSolo = c;
+          } else if ((colNorm === "cargo" || colNorm === "cargos" || colNorm === "puesto" || colNorm === "puestos" || colNorm === "area cargo" || colNorm === "ocupacion" || colNorm === "posicion") && cg === -1) {
+            cg = c;
+          }
+        }
+
+        const tieneNombre = (n !== -1) || (nSolo !== -1) || (ap !== -1) || (apP !== -1);
+        const encontrados = [d !== -1, tieneNombre, cg !== -1].filter(Boolean).length;
+        if (encontrados > mejorConteo) {
+          mejorConteo = encontrados;
+          mejoresFaltantes = [];
+          if (d === -1) mejoresFaltantes.push("DNI");
+          if (!tieneNombre) mejoresFaltantes.push("Nombre y apellidos");
+          if (cg === -1) mejoresFaltantes.push("Cargo");
+        }
+        if (d !== -1 && tieneNombre && cg !== -1) {
+          filaHeader = r;
+          idxDni = d;
+          idxNombres = n;
+          idxApellidos = ap;
+          idxApPat = apP;
+          idxApMat = apM;
+          idxNomSolo = nSolo;
+          idxCargo = cg;
+          break;
+        }
+      }
+
+      if (filaHeader === -1) {
+        return { ok: false, items: [], faltantes: mejoresFaltantes, muestra: obtenerMuestraEncabezados(matrix) };
+      }
+
+      const mapaPorDni = new Map();
+      for (let r = filaHeader + 1; r < matrix.length; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        let dni = String(fila[idxDni] ?? "").trim();
+        if (dni.endsWith(".0")) dni = dni.slice(0, -2);
+        if (!dni) continue;
+
+        let nombres = "";
+        if (idxNombres !== -1) {
+          nombres = String(fila[idxNombres] ?? "").trim();
+        } else {
+          const partes = [];
+          if (idxApPat !== -1) partes.push(String(fila[idxApPat] ?? "").trim());
+          if (idxApMat !== -1) partes.push(String(fila[idxApMat] ?? "").trim());
+          if (idxApellidos !== -1) partes.push(String(fila[idxApellidos] ?? "").trim());
+          if (idxNomSolo !== -1) partes.push(String(fila[idxNomSolo] ?? "").trim());
+          nombres = partes.filter(Boolean).join(" ");
+        }
+        const cargo = String(fila[idxCargo] ?? "").trim();
+        if (!nombres) continue;
+
+        mapaPorDni.set(dni, { dni, nombres, cargo });
+      }
+
+      return { ok: true, items: Array.from(mapaPorDni.values()), faltantes: [], muestra: [] };
+    }
+
     function importarExcelPersonal(ev) {
-      leerExcel(ev.target.files[0], async (rows) => {
-        const items = rows.map(r => ({ dni: String(r.DNI || "").trim(), nombres: String(r.Nombres || "").trim(), cargo: String(r.Cargo || "").trim() })).filter(x => x.dni);
-        await fetch("/api/maestros/personal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(items) });
-        alert(`Cargados ${items.length} trabajadores`); cargarMaestrosServidor();
-      });
+      const inputEl = ev.target;
+      const file = inputEl.files[0];
+      if (!file) return;
+
+      actualizarProgresoPersonal(5, "Iniciando carga...");
+      const reader = new FileReader();
+
+      reader.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const pctLectura = (e.loaded / e.total) * 35;
+          actualizarProgresoPersonal(pctLectura, "Leyendo archivo Excel...");
+        }
+      };
+
+      reader.onload = async (e) => {
+        try {
+          actualizarProgresoPersonal(40, "Buscando columnas de Personal...");
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+
+          actualizarProgresoPersonal(45, "Extrayendo DNI, Nombre y apellidos y Cargo...");
+          let resultado = { ok: false, items: [], faltantes: ["DNI", "Nombre y apellidos", "Cargo"], muestra: [] };
+          for (const sheetName of wb.SheetNames) {
+            const matrix = hojaAMatrizConCombinadas(wb.Sheets[sheetName]);
+            const resHoja = extraerFilasPersonalDesdeMatriz(matrix);
+            if (resHoja.ok) {
+              resultado = resHoja;
+              break;
+            }
+            if (resHoja.faltantes.length < resultado.faltantes.length || resultado.muestra.length === 0) {
+              resultado = resHoja;
+            }
+          }
+
+          if (!resultado.ok) {
+            const detFalt = resultado.faltantes.length ? `\nFaltan: ${resultado.faltantes.join(", ")}` : "";
+            const detMuestra = resultado.muestra.length ? `\nEncabezados detectados: ${resultado.muestra.join(" | ")}` : "";
+            alert(`No se reconocieron los 3 encabezados requeridos (DNI, Nombre y apellidos y Cargo).${detFalt}${detMuestra}`);
+            return;
+          }
+
+          const { items } = resultado;
+          if (items.length === 0) {
+            alert("Se detectaron los encabezados requeridos, pero no hay filas con datos de trabajadores para cargar.");
+            return;
+          }
+
+          const tamanoLote = 200;
+          const totalLotes = Math.ceil(items.length / tamanoLote);
+          let totalProcesados = 0;
+
+          for (let i = 0; i < totalLotes; i++) {
+            const lote = items.slice(i * tamanoLote, (i + 1) * tamanoLote);
+            const pctLote = 45 + (((i + 1) / totalLotes) * 50);
+            actualizarProgresoPersonal(pctLote, `Subiendo lote ${i + 1} de ${totalLotes}...`);
+
+            const res = await fetch("/api/maestros/personal", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(lote)
+            });
+
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || "Error al guardar Personal en el servidor");
+            }
+
+            const resp = await res.json().catch(() => ({}));
+            totalProcesados += (resp.procesados ?? lote.length);
+          }
+
+          actualizarProgresoPersonal(100, `Completado (${totalProcesados.toLocaleString("es-PE")} trabajadores)`);
+          await cargarMaestrosServidor();
+          alert(`✅ Cargados ${totalProcesados.toLocaleString("es-PE")} trabajadores correctamente.`);
+        } catch (err) {
+          actualizarProgresoPersonal(100, "Error en la carga");
+          alert("❌ No se pudo completar la carga de Personal: " + err.message);
+        } finally {
+          ocultarProgresoPersonal();
+          inputEl.value = "";
+        }
+      };
+
+      reader.onerror = () => {
+        alert("Error al leer el archivo Excel.");
+        ocultarProgresoPersonal();
+        inputEl.value = "";
+      };
+
+      reader.readAsArrayBuffer(file);
     }
 
     function actualizarProgresoTemas(porcentaje, mensaje = "Cargando Temas...") {
@@ -3354,7 +3637,8 @@
 
     function renderTablaAsistentes() {
       const total = asistentesActuales.length;
-      document.getElementById("contadorAsistentes").textContent = total;
+      const cntAsist = document.getElementById("contadorAsistentes");
+      if (cntAsist) cntAsist.textContent = total;
       document.getElementById("infoTotalCapacitados").value = total;
       document.getElementById("tablaAsistentesBody").innerHTML = asistentesActuales.map((a, i) => `
         <tr>
