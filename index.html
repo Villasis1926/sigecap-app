@@ -1,0 +1,3795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GDH-C&D-001 | Gestión de Capacitaciones - Surexport / POB</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://unpkg.com/@zxing/library@latest"></script>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+    .hidden-force { display: none !important; }
+    #mainSidebar {
+      transition: width 0.22s ease, max-height 0.22s ease, opacity 0.2s ease;
+    }
+    @media (min-width: 768px) {
+      #mainSidebar.sidebar-collapsed {
+        width: 0 !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    @media (max-width: 767px) {
+      #mainSidebar.sidebar-collapsed {
+        max-height: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    .acta-sheet {
+      width: 200mm;
+      background: #ffffff;
+      color: #000000;
+      padding: 4mm 5mm;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      box-sizing: border-box;
+    }
+    .acta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 4px;
+    }
+    .acta-table th, .acta-table td {
+      border: 1px solid #000000;
+      padding: 3px 4px;
+      vertical-align: middle;
+    }
+    .acta-header-title {
+      font-weight: bold;
+      font-size: 9.5pt;
+      text-align: center;
+    }
+    .acta-sub-bar {
+      background-color: #e5e7eb;
+      font-weight: bold;
+      text-align: center;
+      font-size: 7.5pt;
+    }
+    .chk-box {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border: 1px solid #000;
+      text-align: center;
+      line-height: 8px;
+      font-size: 7px;
+      font-weight: bold;
+      margin-left: 2px;
+      margin-right: 4px;
+    }
+    .page-break { page-break-before: always; break-before: page; }
+    .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+    .evidencia-page {
+      page-break-before: always;
+      break-before: page;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      border: 1px solid #000;
+      padding: 8px;
+      text-align: center;
+      background: #ffffff;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body class="text-gray-800">
+
+  <!-- =========================================================
+       1. LOGIN
+  ========================================================== -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+      <div class="flex flex-col items-center mb-6">
+        <div id="loginLogoContainer" class="mb-4 flex items-center justify-center gap-2 w-full"></div>
+        <h1 class="text-3xl font-extrabold tracking-wide text-gray-900 text-center">SIGECAP - GDH</h1>
+        <p class="text-base font-medium text-gray-600 mt-1 text-center">Sistema de Gestión de Capacitaciones</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Usuario</label>
+          <input type="text" id="loginUsername" required placeholder="Ingrese su usuario"
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Contraseña</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••"
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+        </div>
+        <div id="loginError" class="text-xs text-red-600 font-medium hidden"></div>
+        <button type="submit"
+          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition shadow">
+          Iniciar Sesión
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. SELECCIÓN DE EMPRESA (PASO 1 DE 2)
+  ========================================================== -->
+  <div id="companySelectView" class="hidden min-h-screen flex items-center justify-center bg-slate-900/95 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-gray-100">
+        <div class="flex items-center gap-2 text-xs text-gray-600">
+          <span>👤</span>
+          <span id="companyUserName" class="font-bold text-gray-800">Usuario</span>
+          <span id="companyUserRole" class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">ROL</span>
+        </div>
+        <button type="button" onclick="cerrarSesion()"
+          class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow transition">
+          🚪 Cerrar Sesión
+        </button>
+      </div>
+
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Seleccione la Empresa a Gestionar</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <button onclick="seleccionarEmpresa('SUREXPORT')"
+          class="group border-2 border-gray-200 hover:border-emerald-600 rounded-xl p-6 flex flex-col items-center justify-between transition bg-gray-50 hover:bg-emerald-50/40 shadow-sm">
+          <div id="cardLogoSrx" class="h-20 flex items-center justify-center mb-4"></div>
+          <div class="text-center">
+            <h3 class="font-bold text-gray-800 group-hover:text-emerald-800">SUREXPORT PERU BERRIES S.A.C.</h3>
+            <p class="text-xs text-gray-500 mt-1">RUC: 20561144113</p>
+            <span class="inline-block mt-3 text-xs font-semibold text-emerald-700">Seleccionar Formato SRX →</span>
+          </div>
+        </button>
+
+        <button onclick="seleccionarEmpresa('POB')"
+          class="group border-2 border-gray-200 hover:border-emerald-600 rounded-xl p-6 flex flex-col items-center justify-between transition bg-gray-50 hover:bg-emerald-50/40 shadow-sm">
+          <div id="cardLogoPob" class="h-20 flex items-center justify-center mb-4"></div>
+          <div class="text-center">
+            <h3 class="font-bold text-gray-800 group-hover:text-emerald-800">POB S.A.C.</h3>
+            <p class="text-xs text-gray-500 mt-1">RUC: 20601234561</p>
+            <span class="inline-block mt-3 text-xs font-semibold text-emerald-700">Seleccionar Formato POB →</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2.5 BANDEJA DE CAPACITACIONES PROGRAMADAS (PASO 2 DE 2)
+  ========================================================== -->
+  <div id="programacionView" class="hidden min-h-screen bg-slate-100 p-4 md:p-8">
+    <div class="max-w-5xl mx-auto space-y-5">
+
+      <!-- Cabecera -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="progEmpresaBadge" class="px-3 py-1 bg-slate-800 text-white text-xs font-bold rounded-full">SUREXPORT</span>
+            <span id="progSemanaActualBadge" class="px-2.5 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">📅 Semana actual: —</span>
+            <span class="px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-semibold rounded-full">👤 <span id="progUserName">Usuario</span></span>
+          </div>
+          <h2 class="text-xl font-bold text-gray-800 mt-2">Plan de Capacitaciones Programadas</h2>
+          <p class="text-xs text-gray-500">Busque por texto (tema, temario, área o sede) o filtre por mes, semana (1–52) y estado; o cree una emergente.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="volverSeleccionEmpresa()" class="px-3 py-2 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50">
+            ← Cambiar Empresa
+          </button>
+          <button type="button" onclick="irDirectoPanel()" class="px-3 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold">
+            📊 Ir a KPIs / Historial
+          </button>
+          <button type="button" onclick="cerrarSesion()" class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow transition">
+            🚪 Cerrar Sesión
+          </button>
+        </div>
+      </div>
+
+      <!-- Buscador solo texto + Filtros Mes / Semana / Estado + Acciones -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <input type="text" id="filtroProgTexto" oninput="renderListaProgramacion()"
+            placeholder="🔍 Buscar solo por texto (tema, temario, área o sede)..."
+            class="flex-1 min-w-[240px] border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+
+          <div class="flex flex-wrap items-start gap-2">
+            <div id="bloqueCargaPlanAnual" class="admin-only hidden flex flex-col items-stretch sm:items-end">
+              <label class="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-2 rounded-lg text-xs font-bold text-center">
+                📥 Cargar Plan Anual (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarPlanAnualExcel(event)" class="hidden" />
+              </label>
+
+              <!-- Indicador de progreso y % justo debajo del botón -->
+              <div id="estadoCargaPlanAnual" class="hidden mt-1.5 w-full min-w-[215px] bg-blue-50/80 border border-blue-200 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold text-blue-900 mb-1">
+                  <span id="textoEstadoPlanAnual">Leyendo archivo...</span>
+                  <span id="porcentajePlanAnual">0%</span>
+                </div>
+                <div class="w-full bg-blue-200/80 rounded-full h-1.5 overflow-hidden">
+                  <div id="barraProgresoPlanAnual" class="bg-blue-700 h-1.5 rounded-full transition-all duration-150" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="abrirModalEmergente()"
+              class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow">
+              + Capacitación Emergente
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-gray-100">
+          <div>
+            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Filtrar por Mes</label>
+            <select id="filtroProgMes" onchange="renderListaProgramacion()"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white">
+              <option value="TODOS">Todos los meses</option>
+              <option value="Enero">Enero</option>
+              <option value="Febrero">Febrero</option>
+              <option value="Marzo">Marzo</option>
+              <option value="Abril">Abril</option>
+              <option value="Mayo">Mayo</option>
+              <option value="Junio">Junio</option>
+              <option value="Julio">Julio</option>
+              <option value="Agosto">Agosto</option>
+              <option value="Setiembre">Setiembre</option>
+              <option value="Octubre">Octubre</option>
+              <option value="Noviembre">Noviembre</option>
+              <option value="Diciembre">Diciembre</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Filtrar por Semana (1–52)</label>
+            <select id="filtroProgSemana" onchange="renderListaProgramacion()"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white">
+              <option value="TODAS">Todas las semanas (1–52)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Estado</label>
+            <select id="filtroProgEstado" onchange="renderListaProgramacion()"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white">
+              <option value="TODOS">Todos los estados</option>
+              <option value="PENDIENTE" selected>⏳ Pendientes</option>
+              <option value="NO EJECUTADO">⚠️ No Ejecutados</option>
+              <option value="EJECUTADO">✅ Ejecutados</option>
+              <option value="EMERGENTE">⚡ Emergentes</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contenedor de cuadros hacia abajo -->
+      <div id="listaProgramacionCards" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: NUEVA CAPACITACIÓN EMERGENTE (CON VALIDACIÓN)
+  ========================================================== -->
+  <div id="modalEmergente" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Fuera de Plan Anual</span>
+          <h3 class="text-lg font-bold text-gray-800 mt-1">Registrar Capacitación Emergente</h3>
+        </div>
+        <button onclick="cerrarModalEmergente()" class="text-gray-400 hover:text-gray-700 text-lg font-bold">✕</button>
+      </div>
+
+      <div id="alertaDuplicadoEmergente" class="hidden bg-red-50 border border-red-300 text-red-800 p-3 rounded-lg text-xs space-y-1">
+        <p class="font-bold">🚫 Capacitación ya existente</p>
+        <p id="detalleDuplicadoTexto"></p>
+      </div>
+
+      <form id="formEmergente" class="space-y-3">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Mes *</label>
+            <select id="emgMes" required class="w-full border rounded-lg px-2.5 py-2 text-xs bg-white">
+              <option value="Enero">Enero</option>
+              <option value="Febrero">Febrero</option>
+              <option value="Marzo">Marzo</option>
+              <option value="Abril">Abril</option>
+              <option value="Mayo">Mayo</option>
+              <option value="Junio">Junio</option>
+              <option value="Julio">Julio</option>
+              <option value="Agosto">Agosto</option>
+              <option value="Setiembre">Setiembre</option>
+              <option value="Octubre">Octubre</option>
+              <option value="Noviembre">Noviembre</option>
+              <option value="Diciembre">Diciembre</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Semana (1–52) *</label>
+            <select id="emgSemana" required onchange="sincronizarMesEmergenteDesdeSemana()" class="w-full border rounded-lg px-2.5 py-2 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Sede *</label>
+            <input type="text" id="emgSede" required placeholder="Ej. Fundo / Planta"
+              class="w-full border rounded-lg px-2.5 py-2 text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Área Solicitante *</label>
+          <input type="text" id="emgArea" required placeholder="Ej. Calidad / SST / Packing"
+            class="w-full border rounded-lg px-3 py-2 text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Tema *</label>
+          <input type="text" id="emgTema" list="listaTemasMaestro" required placeholder="Nombre de la capacitación..."
+            onchange="autocompletarTemarioEmergente()"
+            class="w-full border rounded-lg px-3 py-2 text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Temario *</label>
+          <textarea id="emgTemario" rows="2" required placeholder="Detalle de puntos a tratar..."
+            class="w-full border rounded-lg px-3 py-2 text-xs"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Motivo / Solicitante (Auditoría, Gerencia, Jefatura) *</label>
+          <input type="text" id="emgMotivo" required placeholder="Ej. Hallazgo Auditoría BRCGS / Solicitud Jefatura"
+            class="w-full border rounded-lg px-3 py-2 text-xs" />
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-2">
+          <button type="button" onclick="cerrarModalEmergente()" class="px-4 py-2 border rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow">
+            + Crear en Lista
+          </button>
+          <button type="button" onclick="crearCapacitacionEmergente(true)" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow">
+            Crear y Pasar al Registro →
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. APLICACIÓN PRINCIPAL
+  ========================================================== -->
+  <div id="appMainView" class="hidden min-h-screen flex flex-col md:flex-row">
+    <aside id="mainSidebar" class="w-full md:w-64 bg-emerald-950 text-white flex flex-col justify-between shrink-0 overflow-hidden">
+      <div class="w-full md:w-64">
+        <div class="p-4 border-b border-emerald-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="sidebarEmpresaBadge" class="text-xs font-bold bg-emerald-700 px-2 py-0.5 rounded inline-block">SUREXPORT</div>
+            <p id="sidebarUserName" class="text-sm font-semibold mt-1 truncate">Usuario</p>
+            <p id="sidebarUserRole" class="text-[11px] text-emerald-300">Rol</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="cambiarEmpresa()" title="Cambiar Empresa" class="text-xs bg-emerald-800 hover:bg-emerald-700 px-2 py-1 rounded">
+              Cambiar
+            </button>
+            <button type="button" onclick="toggleSidebar()" title="Ocultar menú lateral"
+              class="text-xs bg-emerald-900 hover:bg-emerald-700 text-emerald-100 px-2 py-1 rounded border border-emerald-700">
+              ◀
+            </button>
+          </div>
+        </div>
+
+        <nav class="p-3 space-y-1" id="mainNav">
+          <button onclick="volverAProgramacion()"
+            class="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium bg-amber-600/20 text-amber-200 hover:bg-amber-600/30 border border-amber-500/30">
+            📋 Programación / Emergentes
+          </button>
+          <button onclick="switchTab('tabKpis')" id="navKpiBtn"
+            class="nav-item w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium bg-emerald-800 text-white">
+            📊 KPIs e Indicadores
+          </button>
+          <button onclick="switchTab('tabRegistro')" id="navRegistroBtn"
+            class="nav-item w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100 hover:bg-emerald-900">
+            📝 Registro de Capacitación
+          </button>
+          <button onclick="switchTab('tabHistorial')" id="navHistorialBtn"
+            class="nav-item w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100 hover:bg-emerald-900">
+            🗂️ Historial y Exportar Excel
+          </button>
+          <button onclick="switchTab('tabMaestro')" id="navMaestroBtn"
+            class="nav-item desktop-only admin-only hidden w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-100 hover:bg-emerald-900">
+            ⚙️ Maestro (Personal / Temas / DAS)
+          </button>
+          <button onclick="switchTab('tabUsuarios')" id="navUsuariosBtn"
+            class="nav-item desktop-only admin-only hidden w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-amber-200 hover:bg-emerald-900">
+            🔐 Gestión de Usuarios (Admin)
+          </button>
+        </nav>
+      </div>
+
+    </aside>
+
+    <main class="flex-1 min-w-0 p-4 md:p-6 overflow-y-auto">
+      <!-- Barra superior con botón menú retráctil, sesión activa y botón Cerrar Sesión -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-2.5 mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3 text-xs text-gray-600">
+          <button type="button" id="btnToggleSidebar" onclick="toggleSidebar()" title="Mostrar u ocultar menú de módulos"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-xs font-bold transition">
+            <span id="iconToggleSidebar">◀</span>
+            <span id="lblToggleSidebar">Ocultar Menú</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <span>👤</span>
+            <span id="mainTopUserName" class="font-bold text-gray-800">Usuario</span>
+            <span id="mainTopUserRole" class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">ROL</span>
+          </div>
+        </div>
+        <button type="button" onclick="cerrarSesion()"
+          class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow transition">
+          🚪 Cerrar Sesión
+        </button>
+      </div>
+
+      <!-- TAB 1: KPIS -->
+      <section id="tabKpis" class="tab-content space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-gray-800">KPIs e Indicadores — <span id="lblKpiAlcance">Consolidado (SUREXPORT + POB)</span></h2>
+            <p class="text-xs text-gray-500">Métricas operativas en tiempo real · Haga clic en cualquier barra para filtrar todos los indicadores</p>
+          </div>
+          <button onclick="cargarDatosServidor()" class="bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg hover:bg-emerald-800">
+            🔄 Actualizar Datos
+          </button>
+        </div>
+
+        <!-- Barra de filtros cruzados activos -->
+        <div id="kpiFiltrosActivosBar" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-emerald-900">🔎 Filtros activos:</span>
+            <div id="kpiFiltrosPills" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+          <button type="button" onclick="limpiarFiltrosKpi()"
+            class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded-lg text-[11px] font-bold transition">
+            ✕ Limpiar filtros
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <p class="text-xs text-gray-500 uppercase font-semibold">Total Actas Registradas</p>
+            <p id="kpiTotalActas" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <p class="text-xs text-gray-500 uppercase font-semibold">Total Participantes</p>
+            <p id="kpiTotalParticipantes" class="text-2xl font-bold text-blue-700 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <p class="text-xs text-gray-500 uppercase font-semibold">Total Horas Hombre</p>
+            <p id="kpiTotalHoras" class="text-2xl font-bold text-amber-600 mt-1">0.0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <p class="text-xs text-gray-500 uppercase font-semibold">Promedio Participantes / Acta</p>
+            <p id="kpiPromedioAsist" class="text-2xl font-bold text-purple-700 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <p class="text-[11px] text-gray-600 uppercase font-bold leading-tight">Prog. vs Ejec. (<span id="kpiMesCardLabel">Mes</span>)</p>
+                <span id="kpiMesProgPct" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700">0%</span>
+              </div>
+              <p class="text-xl font-extrabold text-slate-800 mt-1">
+                <span id="kpiMesProgNum" class="text-blue-700">0</span>
+                <span class="text-gray-400 text-sm font-semibold">/</span>
+                <span id="kpiMesEjecNum" class="text-emerald-700">0</span>
+              </p>
+            </div>
+            <p id="kpiMesPendientesTexto" class="text-[11px] font-semibold text-amber-700 border-t border-emerald-100 pt-1.5 mt-2">
+              ⏳ Aún pendientes: 0
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+            <h3 class="text-sm font-bold text-gray-800 mb-3 border-b pb-2">📅 1. Programados vs. Ejecutados</h3>
+            <div class="flex flex-col sm:flex-row items-center gap-5 pt-2">
+              <!-- Gráfico Pastel -->
+              <div class="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                <div id="pieProgEjec" class="w-36 h-36 rounded-full shadow-inner transition-all duration-300"
+                  style="background: conic-gradient(#e5e7eb 0% 100%);"></div>
+                <div class="absolute w-24 h-24 bg-white rounded-full shadow-sm flex flex-col items-center justify-center text-center px-1">
+                  <span id="kpiProgPctCentro" class="text-lg font-extrabold text-emerald-700 leading-tight">0%</span>
+                  <span class="text-[10px] font-semibold text-gray-500">Cumplimiento</span>
+                </div>
+              </div>
+
+              <!-- Leyenda y totales -->
+              <div class="flex-1 w-full space-y-2 text-xs">
+                <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-lg font-bold text-slate-800">
+                  <span>📋 Total Programados</span>
+                  <span id="kpiTotalProgramados" class="text-sm">0</span>
+                </div>
+                <div class="flex items-center justify-between bg-emerald-50/70 px-3 py-1.5 rounded-lg">
+                  <span class="flex items-center gap-2 font-semibold text-emerald-900">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>
+                    Ejecutados
+                  </span>
+                  <span id="kpiProgEjecReal" class="font-bold text-emerald-700">0 (0%)</span>
+                </div>
+                <div class="flex items-center justify-between bg-amber-50/70 px-3 py-1.5 rounded-lg">
+                  <span class="flex items-center gap-2 font-semibold text-amber-900">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                    Pendientes
+                  </span>
+                  <span id="kpiProgPendientes" class="font-bold text-amber-700">0 (0%)</span>
+                </div>
+                <div class="flex items-center justify-between bg-red-50/70 px-3 py-1.5 rounded-lg">
+                  <span class="flex items-center gap-2 font-semibold text-red-900">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>
+                    No Ejecutados
+                  </span>
+                  <span id="kpiProgNoEjecutados" class="font-bold text-red-700">0 (0%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+            <h3 class="text-sm font-bold text-gray-800 mb-3 border-b pb-2">🏢 2. Cumplimiento por Áreas</h3>
+            <div id="kpiCumplimientoAreas" class="w-full text-xs"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+            <h3 class="text-sm font-bold text-gray-800 mb-3 border-b pb-2">🏭 3. Cumplimiento por Empresa</h3>
+            <div id="kpiCumplimientoEmpresa" class="w-full text-xs"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+            <h3 class="text-sm font-bold text-gray-800 mb-3 border-b pb-2">📍 4. Cumplimiento por Sede</h3>
+            <div id="kpiCumplimientoSede" class="w-full text-xs"></div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+          <h3 class="text-sm font-bold text-gray-800 mb-3 border-b pb-2">📈 5. Capacitaciones por Mes (Tendencia Anual)</h3>
+          <div id="kpiMesesGrid" class="w-full text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: REGISTRO DE CAPACITACIÓN -->
+      <section id="tabRegistro" class="tab-content hidden space-y-5">
+        <div id="bannerEdicionRegistro" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="text-xs font-semibold">
+            ✏️ Modo Edición — Modificando acta <span id="lblCodigoActaEditando" class="font-bold underline"></span>
+          </div>
+          <button type="button" onclick="cancelarEdicionRegistro(true)"
+            class="px-3 py-1.5 bg-white hover:bg-amber-100 border border-amber-400 text-amber-900 rounded-lg text-xs font-bold transition">
+            ✕ Cancelar Edición
+          </button>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="formHeaderLogo" class="h-12 flex items-center"></div>
+            <div>
+              <h2 class="text-lg font-bold text-gray-800">REGISTRO DE INDUCCIÓN, CAPACITACIÓN, ENTRENAMIENTO Y SIMULACRO</h2>
+              <p class="text-xs text-gray-500">Código: GDH-C&D-001 | Revisión: 002 | Fecha Formato: 16/01/2026</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="formCapacitacion" class="space-y-5">
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="text-sm font-bold text-emerald-800 border-b pb-2">1. Datos de la Actividad y Temario</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Código de Acta *</label>
+                <input type="text" id="regCodigoActa" required placeholder="Ej. ACTA-2026-001"
+                  class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Tema (Selección y Autocompletado) *</label>
+                <input type="text" id="regTema" list="listaTemasMaestro" required placeholder="Escriba o seleccione el tema..."
+                  onchange="autocompletarTemario()"
+                  class="w-full border rounded-lg px-3 py-2 text-sm" />
+                <datalist id="listaTemasMaestro"></datalist>
+              </div>
+              <div class="md:col-span-3">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Temario *</label>
+                <textarea id="regTemario" rows="2" required placeholder="Detalle del temario..."
+                  class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Actividad *</label>
+                <select id="regActividad" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="Inducción">Inducción</option>
+                  <option value="Capacitación" selected>Capacitación</option>
+                  <option value="Entrenamiento">Entrenamiento</option>
+                  <option value="Simulacro">Simulacro</option>
+                  <option value="Charla">Charla</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Acción Correctiva *</label>
+                <select id="regAccionCorrectiva" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="NO" selected>NO</option>
+                  <option value="SI">SI</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Modalidad *</label>
+                <select id="regModalidad" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="Interna" selected>Interna</option>
+                  <option value="Inhouse">Inhouse</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Tipo *</label>
+                <select id="regTipo" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="Técnica" selected>Técnica</option>
+                  <option value="Auditoría">Auditoría</option>
+                  <option value="Habilidades blandas">Habilidades blandas</option>
+                  <option value="Otros">Otros</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-2">Categorías *</label>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="SEGURIDAD Y SALUD EN EL TRABAJO"> SST</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="BRCGS"> BRCGS</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="GLOBALG.A.P."> GLOBALG.A.P.</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="FSMA"> FSMA</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="HACCP"> HACCP</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="GESTIÓN AMBIENTAL"> GESTIÓN AMBIENTAL</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="RESPONSABILIDAD SOCIAL"> RESPONSABILIDAD SOCIAL</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="regCat" value="PROCESO TÉCNICO"> PROCESO TÉCNICO</label>
+              </div>
+              <input type="text" id="regOtrosCat" placeholder="OTROS (especificar si aplica)" class="mt-2 w-full md:w-1/2 border rounded-lg px-3 py-1.5 text-xs" />
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="text-sm font-bold text-emerald-800 border-b pb-2">2. Fecha, Horario y Ubicación (DAS)</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Fecha *</label>
+                <input type="date" id="regFecha" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Hora Inicio *</label>
+                <input type="time" id="regHoraInicio" required onchange="calcularHoras()" class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Hora Término *</label>
+                <input type="time" id="regHoraTermino" required onchange="calcularHoras()" class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Total Horas *</label>
+                <input type="text" id="regTotalHoras" required placeholder="Ej. 1.5" class="w-full border rounded-lg px-3 py-2 text-sm bg-gray-50" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Sede *</label>
+                <input type="text" id="regSede" required placeholder="Ej. Fundo / Planta" class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Departamento (DAS) *</label>
+                <input type="text" id="regDepartamento" list="listaDepDas" required onchange="filtrarAreaDas()"
+                  class="w-full border rounded-lg px-3 py-2 text-sm" />
+                <datalist id="listaDepDas"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Área (DAS) *</label>
+                <input type="text" id="regArea" list="listaAreaDas" required onchange="filtrarSeccionDas()"
+                  class="w-full border rounded-lg px-3 py-2 text-sm" />
+                <datalist id="listaAreaDas"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Sección (DAS) *</label>
+                <input type="text" id="regSeccion" list="listaSeccionDas" required
+                  class="w-full border rounded-lg px-3 py-2 text-sm" />
+                <datalist id="listaSeccionDas"></datalist>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Zona (especificar) *</label>
+                <input type="text" id="regZona" required placeholder="Ej. Sala 1 / Lote 4" class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Grupo Objetivo *</label>
+                <input type="text" id="regGrupoObjetivo" required placeholder="Ej. Operarios" class="w-full border rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Cultivo *</label>
+                <select id="regCultivo" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="Arándano" selected>Arándano</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Unidad *</label>
+                <select id="regUnidad" class="w-full border rounded-lg px-3 py-2 text-sm">
+                  <option value="Campo">Campo</option>
+                  <option value="Packing">Packing</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3">
+            <h3 class="text-sm font-bold text-emerald-800 border-b pb-1.5">3. Datos y Firma del Expositor</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-gray-700 mb-1">DNI Expositor *</label>
+                <input type="text" id="regExpDni" maxlength="8" required onchange="buscarExpositorMaestro()"
+                  class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+              </div>
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Nombre del Expositor *</label>
+                <input type="text" id="regExpNombre" required class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Institución *</label>
+                <input type="text" id="regExpInstitucion" required class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Cargo *</label>
+                <input type="text" id="regExpCargo" required class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3 pt-1">
+              <div class="w-full sm:w-80">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold text-gray-700">Firma Táctil del Expositor *</label>
+                  <button type="button" onclick="limpiarCanvas('canvasFirmaExpositor')" class="text-[11px] text-red-600 underline">Limpiar</button>
+                </div>
+                <div class="border rounded-lg bg-gray-50 p-1.5">
+                  <canvas id="canvasFirmaExpositor" width="320" height="68" class="border bg-white w-full touch-none"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. PARTICIPANTES CON ESCANEO DE CÓDIGO DE BARRAS / QR -->
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-2">
+              <h3 class="text-sm font-bold text-emerald-800">4. Lista de Participantes </h3>
+              <button type="button" onclick="toggleScanner()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">
+                📷 Escanear Código/QR (DNI)
+              </button>
+            </div>
+
+            <div id="scannerContainer" class="hidden bg-emerald-50 p-3 rounded-lg border border-emerald-200 max-w-md mx-auto text-center">
+              <video id="videoScanner" class="w-full rounded border bg-black" height="190"></video>
+              <button type="button" onclick="stopScanner()" class="mt-2 bg-red-600 text-white text-xs px-3 py-1 rounded">Cerrar Escáner</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end bg-gray-50 p-2.5 rounded-lg border">
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-gray-700 mb-1">DNI</label>
+                <input type="text" id="asistDni" maxlength="8" oninput="buscarPersonalPorDni()" placeholder="8 dígitos"
+                  class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+              </div>
+              <div class="md:col-span-4">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Apellidos y Nombres</label>
+                <input type="text" id="asistNombres" placeholder="Nombres"
+                  class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+              </div>
+              <div class="md:col-span-3">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Área / Cargo</label>
+                <input type="text" id="asistCargo" placeholder="Cargo"
+                  class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+              </div>
+              <div class="md:col-span-3">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold text-gray-700">Firma Participante</label>
+                  <button type="button" onclick="limpiarCanvas('canvasFirmaAsistente')" class="text-[11px] text-red-600 underline">Limpiar</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <canvas id="canvasFirmaAsistente" width="220" height="54" class="border bg-white w-full touch-none rounded"></canvas>
+                  <button type="button" onclick="agregarAsistente()" class="shrink-0 bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-emerald-800 shadow">
+                    + Agregar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs border-collapse border">
+                <thead class="bg-gray-100">
+                  <tr>
+                    <th class="border p-2 w-10">N°</th>
+                    <th class="border p-2">DNI</th>
+                    <th class="border p-2">Apellidos y Nombres</th>
+                    <th class="border p-2">Área / Cargo</th>
+                    <th class="border p-2 w-28">Firma</th>
+                    <th class="border p-2 w-16">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaAsistentesBody"></tbody>
+              </table>
+            </div>
+
+            <!-- BLOQUE INFERIOR 100% EDITABLE -->
+            <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2.5">
+              <h4 class="text-xs font-bold text-emerald-900 uppercase">📋 Datos Fiscales e Institucionales de la Empresa (Puede editar cualquier campo)</h4>
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div class="md:col-span-2">
+                  <label for="infoTotalCapacitados" class="block text-[11px] font-bold text-gray-700">N° Capacitados</label>
+                  <input type="text" id="infoTotalCapacitados" name="infoTotalCapacitados" value="0" autocomplete="off"
+                    class="w-full border border-gray-300 bg-white rounded px-2.5 py-1.5 text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div class="md:col-span-3">
+                  <label for="infoRuc" class="block text-[11px] font-bold text-gray-700">RUC</label>
+                  <input type="text" id="infoRuc" name="infoRuc" autocomplete="off" placeholder="Ingrese RUC"
+                    class="w-full border border-gray-300 bg-white rounded px-2.5 py-1.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div class="md:col-span-7">
+                  <label for="infoRazonSocial" class="block text-[11px] font-bold text-gray-700">Razón Social</label>
+                  <input type="text" id="infoRazonSocial" name="infoRazonSocial" autocomplete="off" placeholder="Ingrese Razón Social"
+                    class="w-full border border-gray-300 bg-white rounded px-2.5 py-1.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div class="md:col-span-6">
+                  <label for="infoDireccion" class="block text-[11px] font-bold text-gray-700">Dirección</label>
+                  <input type="text" id="infoDireccion" name="infoDireccion" autocomplete="off" placeholder="Ingrese Dirección"
+                    class="w-full border border-gray-300 bg-white rounded px-2.5 py-1.5 text-xs text-gray-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div class="md:col-span-6">
+                  <label for="infoActividad" class="block text-[11px] font-bold text-gray-700">Actividad de la Empresa</label>
+                  <input type="text" id="infoActividad" name="infoActividad" autocomplete="off" placeholder="Ingrese Actividad"
+                    class="w-full border border-gray-300 bg-white rounded px-2.5 py-1.5 text-xs text-gray-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. EVIDENCIA FOTOGRÁFICA EN VIVO -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-3">
+            <h3 class="text-sm font-bold text-emerald-800 border-b pb-2">5. Evidencia Fotográfica (Obligatoria)</h3>
+            <p class="text-xs text-gray-500">Abra la cámara del dispositivo para tomar la foto en el momento.</p>
+
+            <div class="flex flex-col items-center gap-3">
+              <button type="button" id="btnAbrirCamara" onclick="abrirCamaraEvidencia()"
+                class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-6 py-3 rounded-xl shadow flex items-center gap-2 transition">
+                📷 Abrir Cámara en Vivo
+              </button>
+
+              <div id="camaraLiveContainer" class="hidden flex flex-col items-center gap-3 w-full max-w-md">
+                <video id="videoEvidenciaLive" autoplay playsinline class="w-full rounded-xl border-2 border-emerald-600 bg-black shadow"></video>
+                <div class="flex gap-3">
+                  <button type="button" onclick="capturarFotoEvidencia()"
+                    class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow">
+                    📸 Capturar Foto con Fecha
+                  </button>
+                  <button type="button" onclick="cerrarCamaraEvidencia()"
+                    class="bg-gray-600 hover:bg-gray-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+
+              <canvas id="canvasEvidenciaCapture" class="hidden"></canvas>
+
+              <div id="previewEvidenciaContainer" class="hidden mt-2 text-center space-y-2">
+                <img id="previewEvidenciaImg" class="max-h-60 rounded-xl border-2 border-emerald-600 shadow mx-auto" />
+                <p id="previewEvidenciaTimestamp" class="text-xs font-bold text-emerald-800"></p>
+                <button type="button" onclick="abrirCamaraEvidencia()"
+                  class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
+                  🔄 Volver a tomar foto
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 justify-end pb-10">
+            <button type="submit" id="btnGuardarRegistro"
+              class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-6 py-3 rounded-xl shadow-lg text-sm">
+              💾 Guardar Registro y Generar Acta PDF
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 3: HISTORIAL -->
+      <section id="tabHistorial" class="tab-content hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-gray-800">Historial General de Registros</h2>
+            <p class="text-xs text-gray-500" id="lblSubtituloHistorial">Consulta y gestión de actas registradas.</p>
+          </div>
+          <a href="/api/exportar-excel" target="_blank" id="btnExportarExcel"
+            class="admin-only hidden bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow flex items-center gap-2">
+            📥 Exportar Todo a Excel (.xlsx)
+          </a>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-gray-100 border-b">
+              <tr>
+                <th class="p-2">Empresa</th>
+                <th class="p-2">Código Acta</th>
+                <th class="p-2">Fecha</th>
+                <th class="p-2">Tema</th>
+                <th class="p-2">DAS (Depto/Área/Sec)</th>
+                <th class="p-2">Capacitados</th>
+                <th class="p-2">Registrado Por</th>
+                <th class="p-2 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="historialTablaBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: MAESTRO -->
+      <section id="tabMaestro" class="tab-content hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-gray-800">Administración de Maestros</h2>
+          <p class="text-xs text-gray-500">Gestión de Personal, Temas y DAS.</p>
+        </div>
+
+        <div class="flex gap-2 border-b pb-2">
+          <button onclick="switchMaestroSub('subPersonal')" class="px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold">1. Personal</button>
+          <button onclick="switchMaestroSub('subTemas')" class="px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold">2. Tema y Temario</button>
+          <button onclick="switchMaestroSub('subDas')" class="px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold">3. DAS</button>
+        </div>
+
+        <div id="subPersonal" class="maestro-sub bg-white p-5 rounded-xl border space-y-4">
+          <h3 class="font-bold text-sm text-emerald-800">Maestro de Personal</h3>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input type="text" id="mPersDni" placeholder="DNI" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mPersNombres" placeholder="Nombres" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mPersCargo" placeholder="Cargo" class="border rounded px-3 py-2 text-xs" />
+            <button onclick="guardarPersonalManual()" class="bg-emerald-700 text-white rounded px-4 py-2 text-xs font-bold">+ Guardar</button>
+          </div>
+          <input type="file" accept=".xlsx,.xls" onchange="importarExcelPersonal(event)" class="text-xs" />
+        </div>
+
+        <div id="subTemas" class="maestro-sub hidden bg-white p-5 rounded-xl border space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-sm text-emerald-800">Maestro de Temas (Tema / Temario / Categoría / Área Responsable)</h3>
+              <p class="text-[11px] text-gray-500">Al cargar un Excel, el sistema reconoce únicamente los encabezados <b>Tema</b>, <b>Temario</b>, <b>Categoría</b> y <b>Área Responsable</b>.</p>
+            </div>
+            <div class="flex flex-col items-stretch sm:items-end">
+              <label class="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-2 rounded-lg text-xs font-bold text-center">
+                📥 Cargar Excel Temas (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarExcelTemas(event)" class="hidden" />
+              </label>
+
+              <!-- Indicador de progreso y % para carga de Temas -->
+              <div id="estadoCargaTemas" class="hidden mt-1.5 w-full min-w-[225px] bg-blue-50/80 border border-blue-200 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold text-blue-900 mb-1">
+                  <span id="textoEstadoTemas">Leyendo archivo...</span>
+                  <span id="porcentajeTemas">0%</span>
+                </div>
+                <div class="w-full bg-blue-200/80 rounded-full h-1.5 overflow-hidden">
+                  <div id="barraProgresoTemas" class="bg-blue-700 h-1.5 rounded-full transition-all duration-150" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+            <input type="text" id="mTemaNombre" placeholder="Tema" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mTemaContenido" placeholder="Temario" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mTemaCategoria" placeholder="Categoría" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mTemaAreaResp" placeholder="Área Responsable" class="border rounded px-3 py-2 text-xs" />
+            <button type="button" onclick="guardarTemaManual()" class="bg-emerald-700 hover:bg-emerald-800 text-white rounded px-4 py-2 text-xs font-bold">+ Guardar</button>
+          </div>
+
+          <div class="max-h-64 overflow-y-auto border rounded-lg">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-gray-100 border-b sticky top-0">
+                <tr>
+                  <th class="p-2.5 font-bold text-gray-700 w-[24%]">Tema</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-[40%]">Temario</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-[18%]">Categoría</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-[18%]">Área Responsable</th>
+                </tr>
+              </thead>
+              <tbody id="tablaMaestroTemas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="subDas" class="maestro-sub hidden bg-white p-5 rounded-xl border space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-sm text-emerald-800">Maestro DAS (Departamento / Área / Sección)</h3>
+              <p class="text-[11px] text-gray-500">Al cargar un Excel, el sistema reconoce únicamente los encabezados <b>Departamento</b>, <b>Área</b> y <b>Sección</b>.</p>
+            </div>
+            <div class="flex flex-col items-stretch sm:items-end">
+              <label class="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-2 rounded-lg text-xs font-bold text-center">
+                📥 Cargar Excel DAS (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarExcelDas(event)" class="hidden" />
+              </label>
+
+              <!-- Indicador de progreso y % para carga de DAS -->
+              <div id="estadoCargaDas" class="hidden mt-1.5 w-full min-w-[225px] bg-blue-50/80 border border-blue-200 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold text-blue-900 mb-1">
+                  <span id="textoEstadoDas">Leyendo archivo...</span>
+                  <span id="porcentajeDas">0%</span>
+                </div>
+                <div class="w-full bg-blue-200/80 rounded-full h-1.5 overflow-hidden">
+                  <div id="barraProgresoDas" class="bg-blue-700 h-1.5 rounded-full transition-all duration-150" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input type="text" id="mDasDep" placeholder="Departamento" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mDasArea" placeholder="Área" class="border rounded px-3 py-2 text-xs" />
+            <input type="text" id="mDasSec" placeholder="Sección" class="border rounded px-3 py-2 text-xs" />
+            <button type="button" onclick="guardarDasManual()" class="bg-emerald-700 hover:bg-emerald-800 text-white rounded px-4 py-2 text-xs font-bold">+ Guardar</button>
+          </div>
+
+          <div class="max-h-64 overflow-y-auto border rounded-lg">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-gray-100 border-b sticky top-0">
+                <tr>
+                  <th class="p-2.5 font-bold text-gray-700 w-1/3">Departamento</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-1/3">Área</th>
+                  <th class="p-2.5 font-bold text-gray-700 w-1/3">Sección</th>
+                </tr>
+              </thead>
+              <tbody id="tablaMaestroDas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: USUARIOS -->
+      <section id="tabUsuarios" class="tab-content hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-gray-800">Gestión de Usuarios</h2>
+          <p class="text-xs text-gray-500">Exclusivo Administrador.</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-5 gap-3">
+          <input type="text" id="newUsername" placeholder="Usuario" class="border rounded px-3 py-2 text-xs" />
+          <input type="password" id="newPassword" placeholder="Contraseña" class="border rounded px-3 py-2 text-xs" />
+          <input type="text" id="newFullName" placeholder="Nombre" class="border rounded px-3 py-2 text-xs" />
+          <select id="newRole" class="border rounded px-3 py-2 text-xs"><option value="FACILITADOR">FACILITADOR</option><option value="ADMIN">ADMIN</option></select>
+          <button onclick="crearUsuarioReal()" class="bg-emerald-700 text-white rounded px-4 py-2 text-xs font-bold">+ Crear</button>
+        </div>
+        <div class="bg-white p-4 rounded-xl border"><table class="w-full text-xs text-left"><tbody id="tablaUsuariosBody"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- TOOLTIP FLOTANTE PARA GRÁFICOS KPI -->
+  <div id="kpiChartTooltip" class="hidden fixed z-50 pointer-events-none bg-slate-900/95 text-white rounded-xl shadow-2xl border border-slate-700 px-3 py-2 text-xs min-w-[185px]"></div>
+
+  <!-- CONTENEDOR TEMPORAL PARA EXPORTACIÓN PDF -->
+  <div id="pdfRenderWrapper" class="hidden">
+    <div id="actaPdfContent" class="acta-sheet">
+      <table class="acta-table avoid-break">
+        <tr>
+          <td rowspan="3" style="width: 24%; text-align: center;" id="pdfLogoP1"></td>
+          <td rowspan="3" style="width: 52%;" class="acta-header-title">FORMATO<br>REGISTRO DE INDUCCIÓN, CAPACITACIÓN,<br>ENTRENAMIENTO Y SIMULACRO</td>
+          <td style="width: 24%;"><b>Código:</b> GDH-C&D-001</td>
+        </tr>
+        <tr><td><b>Revisión:</b> 002</td></tr>
+        <tr><td><b>Fecha:</b> 16/01/2026 &nbsp;|&nbsp; <b>Pág:</b> <span id="pdfPagLabel1">1</span></td></tr>
+      </table>
+
+      <table class="acta-table avoid-break">
+        <tr>
+          <td style="width: 70%;"><b>TEMA:</b> <span id="pdfTema"></span></td>
+          <td style="width: 30%;"><b>CÓDIGO DE ACTA:</b> <span id="pdfCodigoActa"></span></td>
+        </tr>
+        <tr><td colspan="2"><b>TEMARIO:</b> <span id="pdfTemario"></span></td></tr>
+        <tr>
+          <td>
+            <b>ACTIVIDAD:</b> Inducción <span class="chk-box" id="chkInd"></span> Capacitación <span class="chk-box" id="chkCap"></span> Entrenamiento <span class="chk-box" id="chkEnt"></span> Simulacro <span class="chk-box" id="chkSim"></span> Charla <span class="chk-box" id="chkCha"></span>
+          </td>
+          <td><b>ACCIÓN CORRECTIVA:</b> SI <span class="chk-box" id="chkAcSi"></span> NO <span class="chk-box" id="chkAcNo"></span></td>
+        </tr>
+        <tr>
+          <td><b>MODALIDAD:</b> Interna <span class="chk-box" id="chkModInt"></span> Inhouse <span class="chk-box" id="chkModInh"></span></td>
+          <td><b>TIPO:</b> Auditoría <span class="chk-box" id="chkTipAud"></span> Técnica <span class="chk-box" id="chkTipTec"></span> Hab. blandas <span class="chk-box" id="chkTipHab"></span> Otros <span class="chk-box" id="chkTipOtr"></span></td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <b>CATEGORÍAS:</b> SST <span class="chk-box" id="chkCatSst"></span> BRCGS <span class="chk-box" id="chkCatBrc"></span> GLOBALG.A.P. <span class="chk-box" id="chkCatGlo"></span> FSMA <span class="chk-box" id="chkCatFsm"></span> HACCP <span class="chk-box" id="chkCatHac"></span> GESTIÓN AMBIENTAL <span class="chk-box" id="chkCatAmb"></span> RESP. SOCIAL <span class="chk-box" id="chkCatRsp"></span> PROCESO TÉCNICO <span class="chk-box" id="chkCatTec"></span>
+            <br><b>OTROS:</b> <span id="pdfOtrosCat"></span>
+          </td>
+        </tr>
+        <tr>
+          <td><b>FECHA:</b> <span id="pdfFecha"></span> &nbsp;&nbsp; <b>HORA INICIO:</b> <span id="pdfHoraIni"></span> &nbsp;&nbsp; <b>HORA TÉRMINO:</b> <span id="pdfHoraFin"></span></td>
+          <td><b>TOTAL HORAS:</b> <span id="pdfTotalHoras"></span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>SEDE:</b> <span id="pdfSede"></span> &nbsp;|&nbsp; <b>DEPARTAMENTO:</b> <span id="pdfDep"></span> &nbsp;|&nbsp; <b>ÁREA:</b> <span id="pdfArea"></span> &nbsp;|&nbsp; <b>SECCIÓN:</b> <span id="pdfSec"></span></td>
+        </tr>
+        <tr>
+          <td><b>ZONA:</b> <span id="pdfZona"></span> &nbsp;|&nbsp; <b>GRUPO OBJETIVO:</b> <span id="pdfGrupo"></span></td>
+          <td><b>CULTIVO:</b> Arándano <span class="chk-box" id="chkCulAra"></span> &nbsp; <b>UNIDAD:</b> Campo <span class="chk-box" id="chkUniCam"></span> Packing <span class="chk-box" id="chkUniPac"></span></td>
+        </tr>
+      </table>
+
+      <table class="acta-table">
+        <thead>
+          <tr class="acta-sub-bar">
+            <th style="width: 6%;">N°</th>
+            <th style="width: 14%;">DNI</th>
+            <th style="width: 38%;">APELLIDOS Y NOMBRES</th>
+            <th style="width: 24%;">ÁREA / CARGO</th>
+            <th style="width: 18%;">FIRMA</th>
+          </tr>
+        </thead>
+        <tbody id="pdfTablaP1"></tbody>
+      </table>
+
+      <div id="pdfSeccionPag2" class="hidden">
+        <div class="page-break"></div>
+        <table class="acta-table avoid-break">
+          <tr>
+            <td rowspan="3" style="width: 24%; text-align: center;" id="pdfLogoP2"></td>
+            <td rowspan="3" style="width: 52%;" class="acta-header-title">FORMATO<br>REGISTRO DE INDUCCIÓN, CAPACITACIÓN, ENTRENAMIENTO Y SIMULACRO<br>LISTA DE PARTICIPANTES</td>
+            <td style="width: 24%;"><b>Código:</b> GDH-C&D-001</td>
+          </tr>
+          <tr><td><b>Revisión:</b> 002</td></tr>
+          <tr><td><b>Fecha:</b> 16/01/2026 &nbsp;|&nbsp; <b>Pág:</b> 2</td></tr>
+          <tr><td colspan="3"><b>CÓDIGO DE ACTA:</b> <span id="pdfCodigoActa2"></span></td></tr>
+        </table>
+
+        <table class="acta-table">
+          <thead>
+            <tr class="acta-sub-bar">
+              <th style="width: 6%;">N°</th>
+              <th style="width: 14%;">DNI</th>
+              <th style="width: 38%;">APELLIDOS Y NOMBRES</th>
+              <th style="width: 24%;">ÁREA / CARGO</th>
+              <th style="width: 18%;">FIRMA</th>
+            </tr>
+          </thead>
+          <tbody id="pdfTablaP2"></tbody>
+        </table>
+      </div>
+
+      <table class="acta-table avoid-break">
+        <tr>
+          <td style="width: 45%;">
+            <b>NOMBRE DEL EXPOSITOR:</b> <span id="pdfExpNom1"></span><br>
+            <b>INSTITUCIÓN:</b> <span id="pdfExpInst1"></span><br>
+            <b>DNI:</b> <span id="pdfExpDni1"></span> &nbsp;|&nbsp; <b>CARGO:</b> <span id="pdfExpCar1"></span><br>
+            <b>NÚMERO DE CAPACITADOS:</b> <span id="pdfTotalCap" style="font-weight: bold; font-size: 9.5pt;"></span>
+          </td>
+          <td style="width: 30%; text-align: center;">
+            <img id="pdfExpFirma1" style="max-height: 45px; margin: 0 auto;" /><br><b>FIRMA DEL EXPOSITOR</b>
+          </td>
+          <td style="width: 25%; text-align: center;">
+            <div id="pdfSelloVb1" style="display:flex; justify-content:center;"></div>
+            <b>V°B° C&D</b>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3" style="line-height: 1.4; padding: 5px;">
+            <b>RAZÓN SOCIAL:</b> <span id="pdfRazonSocial"></span><br>
+            <b>RUC:</b> <span id="pdfRuc"></span> &nbsp;&nbsp;|&nbsp;&nbsp; <b>DIRECCIÓN:</b> <span id="pdfDireccion"></span><br>
+            <b>ACTIVIDAD DE LA EMPRESA:</b> <span id="pdfActividadEmp"></span>
+          </td>
+        </tr>
+      </table>
+
+      <div id="pdfEvidenciaFotoBlock" class="evidencia-page">
+        <div style="font-weight: bold; font-size: 9.5pt; background: #e5e7eb; padding: 5px; border: 1px solid #000; margin-bottom: 8px;">
+          EVIDENCIA FOTOGRÁFICA DE LA CAPACITACIÓN
+        </div>
+        <div style="font-size: 8pt; margin-bottom: 10px; text-align: left;">
+          <b>CÓDIGO DE ACTA:</b> <span id="pdfCodigoActaEvid"></span> &nbsp;|&nbsp; <b>TEMA:</b> <span id="pdfTemaEvid"></span>
+        </div>
+        <div style="text-align: center; margin: 6px auto;">
+          <canvas id="pdfEvidenciaCanvas" style="display: block; margin: 0 auto; border: 1px solid #9ca3af;"></canvas>
+        </div>
+        <div id="pdfEvidenciaTs" style="font-size: 8.5pt; font-weight: bold; margin-top: 10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOGO_SUREXPORT = `<img src="./surexport.png" alt="Surexport" onerror="this.onerror=null;this.src='/static/img/surexport.png';" style="max-height: 100px; max-width: 200px; width: auto; height: auto; object-fit: contain; margin: 0 auto;" />`;
+    const LOGO_POB = `<img src="./pob.png" alt="POB" onerror="this.onerror=null;this.src='/static/img/pob.png';" style="max-height: 100px; max-width: 200px; width: auto; height: auto; object-fit: contain; margin: 0 auto;" />`;
+
+    const MESES_LISTA = [
+      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+      "Julio", "Agosto", "Setiembre", "Octubre", "Noviembre", "Diciembre"
+    ];
+
+    function generarSelloVB(empresa) {
+      const esSrx = normalizarEmpresa(empresa) === 'SUREXPORT';
+      const lineasEmpresa = esSrx
+        ? `<text x="70" y="84" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#111827">SUREXPORT</text>
+           <text x="70" y="94" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#111827">PERU BERRIES</text>
+           <text x="70" y="104" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#111827">S.A.C.</text>`
+        : `<text x="70" y="90" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#111827">POB S.A.C.</text>`;
+
+      return `
+        <svg width="92" height="92" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="70" cy="70" r="64" stroke="#111827" stroke-width="3" fill="#ffffff"/>
+          <circle cx="70" cy="70" r="56" stroke="#111827" stroke-width="1.2" fill="none"/>
+          <defs>
+            <path id="arcoSuperiorVB_${empresa}" d="M 22,70 A 48,48 0 0,1 118,70"/>
+          </defs>
+          <text font-size="7.8" font-weight="bold" fill="#111827">
+            <textPath href="#arcoSuperiorVB_${empresa}" startOffset="50%" text-anchor="middle">
+              CAPACITACIÓN Y DESARROLLO
+            </textPath>
+          </text>
+          <text x="70" y="66" font-size="20" font-weight="bold" text-anchor="middle" fill="#111827">V°B°</text>
+          ${lineasEmpresa}
+        </svg>`;
+    }
+
+    const EMPRESAS_INFO = {
+      SUREXPORT: {
+        razon: "SUREXPORT PERU BERRIES S.A.C.",
+        ruc: "20561144113",
+        direccion: "Car. Panamericana Norte Km. 775 - Lambayeque / Olmos",
+        actividad: "Cultivo, cosecha, procesamiento y exportación de frutas (Arándanos)",
+        logo: LOGO_SUREXPORT
+      },
+      POB: {
+        razon: "POB S.A.C.",
+        ruc: "20601234561",
+        direccion: "Sector Agrícola - Perú",
+        actividad: "Servicios agrícolas, cosecha y soporte operativo agroindustrial",
+        logo: LOGO_POB
+      }
+    };
+
+    let usuarioActual = null;
+    let empresaSeleccionada = null;
+    let maestrosData = { personal: [], temas: [], das: [] };
+    let registrosServidor = [];
+    let asistentesActuales = [];
+    let fotoEvidenciaBase64 = "";
+    let fotoEvidenciaTimestamp = "";
+    let codeReader = null;
+    let scannerActive = false;
+    let mediaStreamEvidencia = null;
+    let programacionesData = [];
+    let programacionesTodas = [];
+    let programacionActivaId = null;
+    let registroEditandoId = null;
+    let registroEditandoEmpresa = null;
+    let kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("loginLogoContainer").innerHTML = `
+        <img src="./surexport.png" alt="Surexport" onerror="this.onerror=null;this.src='/static/img/surexport.png';"
+          style="max-height: 46px; max-width: 175px; width: auto; height: auto; object-fit: contain;" />
+        <span class="h-10 w-px bg-gray-200 shrink-0"></span>
+        <img src="./pob.png" alt="POB" onerror="this.onerror=null;this.src='/static/img/pob.png';"
+          style="max-height: 56px; max-width: 56px; width: auto; height: auto; object-fit: contain;" />
+      `;
+      document.getElementById("cardLogoSrx").innerHTML = LOGO_SUREXPORT;
+      document.getElementById("cardLogoPob").innerHTML = LOGO_POB;
+      poblarSelectoresSemanas();
+      const semActualBadge = document.getElementById("progSemanaActualBadge");
+      if (semActualBadge) semActualBadge.textContent = `📅 Semana actual: ${obtenerSemanaActual()}`;
+      initCanvas("canvasFirmaExpositor");
+      initCanvas("canvasFirmaAsistente");
+      aplicarModoDispositivo();
+      restaurarEstadoSidebar();
+    });
+
+    function aplicarEstadoSidebar(colapsado) {
+      const sidebar = document.getElementById("mainSidebar");
+      const iconEl = document.getElementById("iconToggleSidebar");
+      const lblEl = document.getElementById("lblToggleSidebar");
+      if (!sidebar) return;
+
+      sidebar.classList.toggle("sidebar-collapsed", Boolean(colapsado));
+      if (iconEl) iconEl.textContent = colapsado ? "☰" : "◀";
+      if (lblEl) lblEl.textContent = colapsado ? "Menú" : "Ocultar Menú";
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById("mainSidebar");
+      if (!sidebar) return;
+      const colapsado = !sidebar.classList.contains("sidebar-collapsed");
+      aplicarEstadoSidebar(colapsado);
+      try {
+        localStorage.setItem("gdh_sidebar_collapsed", colapsado ? "1" : "0");
+      } catch (_) {}
+    }
+
+    function restaurarEstadoSidebar() {
+      let colapsado = false;
+      try {
+        colapsado = localStorage.getItem("gdh_sidebar_collapsed") === "1";
+      } catch (_) {}
+      aplicarEstadoSidebar(colapsado);
+    }
+
+    function poblarSelectoresSemanas() {
+      const selFiltro = document.getElementById("filtroProgSemana");
+      const selEmg = document.getElementById("emgSemana");
+      let optsFiltro = `<option value="TODAS">Todas las semanas (1–52)</option>`;
+      let optsEmg = ``;
+      for (let s = 1; s <= 52; s++) {
+        optsFiltro += `<option value="${s}">Semana ${s}</option>`;
+        optsEmg += `<option value="${s}">Semana ${s}</option>`;
+      }
+      selFiltro.innerHTML = optsFiltro;
+      selEmg.innerHTML = optsEmg;
+    }
+
+    function normalizarTexto(txt) {
+      return (txt || "")
+        .toString()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function normalizarEmpresa(valor, fallback = "SUREXPORT") {
+      const limpio = normalizarTexto(valor || fallback);
+      if (limpio.includes("surexport") || limpio === "srx" || limpio.startsWith("srx")) {
+        return "SUREXPORT";
+      }
+      if (limpio.includes("pob")) {
+        return "POB";
+      }
+      return (valor || fallback).toString().trim().toUpperCase();
+    }
+
+    function normalizarSemana(valor) {
+      if (typeof valor === "number" && !isNaN(valor)) {
+        return Math.min(52, Math.max(1, Math.round(valor)));
+      }
+      const match = (valor || "").toString().match(/\d+/);
+      const n = match ? parseInt(match[0], 10) : 1;
+      return Math.min(52, Math.max(1, n || 1));
+    }
+
+    function obtenerSemanaActual() {
+      const ahora = new Date();
+      const fechaUtc = new Date(Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()));
+      const diaSemana = fechaUtc.getUTCDay() || 7;
+      fechaUtc.setUTCDate(fechaUtc.getUTCDate() + 4 - diaSemana);
+      const inicioAnio = new Date(Date.UTC(fechaUtc.getUTCFullYear(), 0, 1));
+      const semanaIso = Math.ceil((((fechaUtc - inicioAnio) / 86400000) + 1) / 7);
+      return Math.min(52, Math.max(1, semanaIso));
+    }
+
+    function calcularEstadoProgramacion(item) {
+      const est = (item && item.estado ? item.estado : "PENDIENTE").toString().trim().toUpperCase();
+      if (est === "EJECUTADO") return "EJECUTADO";
+      const sem = normalizarSemana(item ? item.semana : 1);
+      if (sem < obtenerSemanaActual()) return "NO EJECUTADO";
+      return "PENDIENTE";
+    }
+
+    function obtenerMesDesdeSemana(semana, anio = new Date().getFullYear()) {
+      const sem = normalizarSemana(semana);
+      const jan4 = new Date(Date.UTC(anio, 0, 4));
+      const diaJan4 = jan4.getUTCDay() || 7;
+      const juevesSem1 = new Date(Date.UTC(anio, 0, 4 + (4 - diaJan4)));
+      const juevesSemN = new Date(juevesSem1.getTime() + (sem - 1) * 7 * 86400000);
+      return MESES_LISTA[juevesSemN.getUTCMonth()];
+    }
+
+    function normalizarMes(valor, semana = null) {
+      if (semana !== null && semana !== undefined) {
+        return obtenerMesDesdeSemana(semana);
+      }
+      const limpio = normalizarTexto(valor || "");
+      const mapa = {
+        "1": "Enero", "01": "Enero", "ene": "Enero", "enero": "Enero",
+        "2": "Febrero", "02": "Febrero", "feb": "Febrero", "febrero": "Febrero",
+        "3": "Marzo", "03": "Marzo", "mar": "Marzo", "marzo": "Marzo",
+        "4": "Abril", "04": "Abril", "abr": "Abril", "abril": "Abril",
+        "5": "Mayo", "05": "Mayo", "may": "Mayo", "mayo": "Mayo",
+        "6": "Junio", "06": "Junio", "jun": "Junio", "junio": "Junio",
+        "7": "Julio", "07": "Julio", "jul": "Julio", "julio": "Julio",
+        "8": "Agosto", "08": "Agosto", "ago": "Agosto", "agosto": "Agosto",
+        "9": "Setiembre", "09": "Setiembre", "set": "Setiembre", "sep": "Setiembre",
+        "setiembre": "Setiembre", "septiembre": "Setiembre",
+        "10": "Octubre", "oct": "Octubre", "octubre": "Octubre",
+        "11": "Noviembre", "nov": "Noviembre", "noviembre": "Noviembre",
+        "12": "Diciembre", "dic": "Diciembre", "diciembre": "Diciembre"
+      };
+      if (mapa[limpio]) return mapa[limpio];
+      return obtenerMesDesdeSemana(1);
+    }
+
+    function aplicarModoDispositivo() {
+      const esMovil = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+      if (esMovil) {
+        document.querySelectorAll(".desktop-only").forEach(el => el.classList.add("hidden-force"));
+      }
+    }
+
+    function esAdmin() {
+      return Boolean(usuarioActual && usuarioActual.rol === "ADMIN");
+    }
+
+    function aplicarPermisosRol() {
+      const admin = esAdmin();
+      document.querySelectorAll(".admin-only").forEach(el => {
+        el.classList.toggle("hidden", !admin);
+      });
+      const navHist = document.getElementById("navHistorialBtn");
+      if (navHist) {
+        navHist.textContent = admin ? "🗂️ Historial y Exportar Excel" : "🗂️ Historial de Actas";
+      }
+      const subHist = document.getElementById("lblSubtituloHistorial");
+      if (subHist) {
+        subHist.textContent = admin
+          ? "Consulta, edición, eliminación, descarga PDF y exportación masiva en Excel."
+          : "Consulta y descarga de actas en formato PDF.";
+      }
+    }
+
+    function actualizarInfoUsuarioUI() {
+      const nombre = usuarioActual ? usuarioActual.nombre_completo : "Usuario";
+      const rol = usuarioActual ? usuarioActual.rol : "";
+      [
+        ["companyUserName", nombre],
+        ["companyUserRole", rol],
+        ["progUserName", nombre],
+        ["sidebarUserName", nombre],
+        ["sidebarUserRole", rol],
+        ["mainTopUserName", nombre],
+        ["mainTopUserRole", rol]
+      ].forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      });
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("loginUsername").value;
+      const password = document.getElementById("loginPassword").value;
+      const errBox = document.getElementById("loginError");
+      errBox.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) throw new Error("Credenciales incorrectas");
+        usuarioActual = await res.json();
+        actualizarInfoUsuarioUI();
+        aplicarPermisosRol();
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("companySelectView").classList.remove("hidden");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    });
+
+    function seleccionarEmpresa(emp) {
+      empresaSeleccionada = normalizarEmpresa(emp);
+      kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
+      const info = EMPRESAS_INFO[empresaSeleccionada];
+
+      document.getElementById("sidebarEmpresaBadge").textContent = empresaSeleccionada;
+      document.getElementById("progEmpresaBadge").textContent = empresaSeleccionada;
+      actualizarInfoUsuarioUI();
+      aplicarPermisosRol();
+      document.querySelectorAll(".lblEmpresaActual").forEach(el => el.textContent = info.razon);
+
+      const elRuc = document.getElementById("infoRuc");
+      const elRazon = document.getElementById("infoRazonSocial");
+      const elDir = document.getElementById("infoDireccion");
+      const elAct = document.getElementById("infoActividad");
+
+      elRuc.removeAttribute("readonly");
+      elRazon.removeAttribute("readonly");
+      elDir.removeAttribute("readonly");
+      elAct.removeAttribute("readonly");
+
+      elRuc.value = info.ruc;
+      elRazon.value = info.razon;
+      elDir.value = info.direccion;
+      elAct.value = info.actividad;
+
+      if (esAdmin()) {
+        cargarUsuariosServidor();
+      }
+
+      document.getElementById("formHeaderLogo").innerHTML = info.logo;
+      cargarDatosServidor();
+      cargarMaestrosServidor();
+
+      document.getElementById("companySelectView").classList.add("hidden");
+      document.getElementById("appMainView").classList.add("hidden");
+      document.getElementById("programacionView").classList.remove("hidden");
+      cargarProgramacionServidor();
+    }
+
+    function volverSeleccionEmpresa() {
+      cerrarCamaraEvidencia();
+      document.getElementById("programacionView").classList.add("hidden");
+      document.getElementById("appMainView").classList.add("hidden");
+      document.getElementById("companySelectView").classList.remove("hidden");
+    }
+
+    function volverAProgramacion() {
+      cerrarCamaraEvidencia();
+      document.getElementById("appMainView").classList.add("hidden");
+      document.getElementById("programacionView").classList.remove("hidden");
+      cargarProgramacionServidor();
+    }
+
+    function irDirectoPanel() {
+      document.getElementById("programacionView").classList.add("hidden");
+      document.getElementById("appMainView").classList.remove("hidden");
+      switchTab("tabKpis");
+    }
+
+    function cambiarEmpresa() {
+      volverSeleccionEmpresa();
+    }
+
+    function cerrarSesion() {
+      cerrarCamaraEvidencia();
+      stopScanner();
+      cancelarEdicionRegistro(false);
+      usuarioActual = null;
+      empresaSeleccionada = null;
+      programacionActivaId = null;
+      programacionesData = [];
+      programacionesTodas = [];
+      kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
+      ocultarTooltipKpi();
+      asistentesActuales = [];
+      fotoEvidenciaBase64 = "";
+      fotoEvidenciaTimestamp = "";
+
+      const formCap = document.getElementById("formCapacitacion");
+      if (formCap) formCap.reset();
+      const previewEvid = document.getElementById("previewEvidenciaContainer");
+      if (previewEvid) previewEvid.classList.add("hidden");
+      const btnCam = document.getElementById("btnAbrirCamara");
+      if (btnCam) btnCam.classList.remove("hidden");
+      renderTablaAsistentes();
+      limpiarCanvas("canvasFirmaExpositor");
+      limpiarCanvas("canvasFirmaAsistente");
+
+      aplicarPermisosRol();
+
+      const modalEmg = document.getElementById("modalEmergente");
+      if (modalEmg) modalEmg.classList.add("hidden");
+
+      document.getElementById("companySelectView").classList.add("hidden");
+      document.getElementById("programacionView").classList.add("hidden");
+      document.getElementById("appMainView").classList.add("hidden");
+
+      const loginForm = document.getElementById("loginForm");
+      if (loginForm) loginForm.reset();
+      const loginError = document.getElementById("loginError");
+      if (loginError) {
+        loginError.textContent = "";
+        loginError.classList.add("hidden");
+      }
+
+      actualizarInfoUsuarioUI();
+      document.getElementById("loginView").classList.remove("hidden");
+      const userInput = document.getElementById("loginUsername");
+      if (userInput) userInput.focus();
+    }
+
+    function switchTab(tabId) {
+      if ((tabId === "tabMaestro" || tabId === "tabUsuarios") && !esAdmin()) {
+        tabId = "tabKpis";
+      }
+      if (tabId !== "tabRegistro") cerrarCamaraEvidencia();
+      document.querySelectorAll(".tab-content").forEach(s => s.classList.add("hidden"));
+      document.getElementById(tabId).classList.remove("hidden");
+
+      const navMap = {
+        tabKpis: "navKpiBtn",
+        tabRegistro: "navRegistroBtn",
+        tabHistorial: "navHistorialBtn",
+        tabMaestro: "navMaestroBtn",
+        tabUsuarios: "navUsuariosBtn"
+      };
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        btn.classList.remove("bg-emerald-800", "text-white");
+      });
+      const activeNav = document.getElementById(navMap[tabId]);
+      if (activeNav) {
+        activeNav.classList.add("bg-emerald-800", "text-white");
+      }
+
+      if (tabId === "tabKpis" || tabId === "tabHistorial") renderKPIsGraficos();
+    }
+
+    function switchMaestroSub(subId) {
+      document.querySelectorAll(".maestro-sub").forEach(s => s.classList.add("hidden"));
+      document.getElementById(subId).classList.remove("hidden");
+    }
+
+    // --- PROGRAMACIÓN (MES + SEMANA 1-52 + SEDE DINÁMICA + BÚSQUEDA SOLO TEXTO) ---
+    async function cargarProgramacionServidor() {
+      if (!empresaSeleccionada) return;
+      try {
+        const res = await fetch("/api/programacion", { cache: "no-store" });
+        if (res.ok) {
+          programacionesTodas = await res.json();
+          programacionesData = programacionesTodas.filter(p => normalizarEmpresa(p.empresa) === empresaSeleccionada);
+        }
+      } catch (e) {
+        console.error("Error cargando programación:", e);
+      }
+      renderListaProgramacion();
+      renderKPIsGraficos();
+    }
+
+    function limpiarTextoBusquedaSinFechas(rawText) {
+      const sinFechas = (rawText || "")
+        .replace(/\b\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4}\b/g, " ")
+        .replace(/\b\d{1,2}[\/\-]\d{1,2}\b/g, " ");
+      return normalizarTexto(sinFechas);
+    }
+
+    function renderListaProgramacion() {
+      const contenedor = document.getElementById("listaProgramacionCards");
+      const rawInput = document.getElementById("filtroProgTexto").value;
+      const textoLimpio = limpiarTextoBusquedaSinFechas(rawInput);
+      const mesFiltro = document.getElementById("filtroProgMes").value;
+      const semanaFiltro = document.getElementById("filtroProgSemana").value;
+      const estadoFiltro = document.getElementById("filtroProgEstado").value;
+
+      const filtradas = programacionesData.filter(item => {
+        const empItem = normalizarEmpresa(item.empresa);
+        if (empItem !== empresaSeleccionada) return false;
+
+        const semItem = normalizarSemana(item.semana);
+        const mesItem = normalizarMes(item.mes, semItem);
+        const estadoItem = calcularEstadoProgramacion(item);
+        const esEmergente = Boolean(item.es_emergente);
+
+        if (mesFiltro !== "TODOS" && mesItem !== mesFiltro) return false;
+        if (semanaFiltro !== "TODAS" && semItem !== parseInt(semanaFiltro, 10)) return false;
+
+        if (estadoFiltro === "EMERGENTE") {
+          if (!esEmergente) return false;
+        } else if (estadoFiltro !== "TODOS" && estadoItem !== estadoFiltro) {
+          return false;
+        }
+
+        if (textoLimpio) {
+          const blobTexto = normalizarTexto(`${item.tema} ${item.temario} ${item.area} ${item.sede} ${item.motivo || ""}`);
+          if (!blobTexto.includes(textoLimpio)) return false;
+        }
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-xl border border-dashed border-gray-300 p-8 text-center space-y-2">
+            <p class="text-sm font-bold text-gray-700">No se encontraron capacitaciones con ese criterio en ${empresaSeleccionada}</p>
+            <p class="text-xs text-gray-500">Ajuste los filtros de Mes, Semana (1–52), Estado o texto, o cree una capacitación emergente.</p>
+          </div>`;
+        return;
+      }
+
+      const badgeEstilo = {
+        "EJECUTADO": "bg-emerald-100 text-emerald-800 border-emerald-300",
+        "PENDIENTE": "bg-amber-100 text-amber-800 border-amber-300",
+        "NO EJECUTADO": "bg-red-100 text-red-800 border-red-300"
+      };
+
+      const admin = esAdmin();
+      const iconTachoProg = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+
+      contenedor.innerHTML = filtradas.map(item => {
+        const semNum = normalizarSemana(item.semana);
+        const mesNom = normalizarMes(item.mes, semNum);
+        const sedeValor = (item.sede || "").toString().trim();
+        const areaValor = (item.area || "").toString().trim();
+        const motivoValor = (item.motivo || "").toString().trim();
+        const estadoNorm = calcularEstadoProgramacion(item);
+        const estilo = badgeEstilo[estadoNorm] || "bg-gray-100 text-gray-800";
+        const esEjecutado = estadoNorm === "EJECUTADO";
+        const tagOrigen = item.es_emergente
+          ? `<span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded">EMERGENTE</span>`
+          : `<span class="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">PLAN ANUAL</span>`;
+        const btnEliminarTarjeta = admin
+          ? `<button type="button" onclick="eliminarProgramacion(${item.id})" title="Eliminar capacitación"
+               class="inline-flex items-center justify-center bg-rose-700 hover:bg-rose-800 text-white p-2.5 rounded-lg shadow transition">
+               ${iconTachoProg}
+             </button>`
+          : "";
+
+        return `
+          <div class="bg-white rounded-xl shadow-sm border ${item.es_emergente ? 'border-purple-200' : 'border-gray-200'} hover:border-emerald-500 transition p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${estilo}">${estadoNorm}</span>
+                ${tagOrigen}
+                <span class="text-xs font-bold text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded">🗓️ ${mesNom}</span>
+                <span class="text-xs font-bold text-blue-900 bg-blue-50 px-2 py-0.5 rounded">📌 Semana ${semNum}</span>
+                ${sedeValor ? `<span class="text-xs font-semibold text-indigo-900 bg-indigo-50 px-2 py-0.5 rounded">📍 Sede: ${sedeValor}</span>` : ""}
+                ${areaValor ? `<span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">🏢 ${areaValor}</span>` : ""}
+              </div>
+              <h4 class="text-base font-bold text-gray-900">${item.tema}</h4>
+              <p class="text-xs text-gray-600"><b>Temario:</b> ${item.temario || "Sin detalle"}</p>
+              ${item.es_emergente && motivoValor ? `<p class="text-xs text-purple-700"><b>Motivo / Solicitante:</b> ${motivoValor}</p>` : ""}
+            </div>
+
+            <div class="shrink-0 flex items-center gap-2">
+              ${esEjecutado
+                ? `<span class="text-xs font-semibold text-emerald-700 px-3 py-2 bg-emerald-50 rounded-lg">✔ Ya ejecutada</span>`
+                : `<button type="button" onclick="seleccionarCapacitacionProgramada(${item.id})"
+                     class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">
+                     Registrar Ejecución →
+                   </button>`
+              }
+              ${btnEliminarTarjeta}
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function eliminarProgramacion(id) {
+      if (!esAdmin()) return alert("Solo el administrador puede eliminar capacitaciones programadas.");
+      const cap = programacionesData.find(x => x.id === id);
+      const etiqueta = cap ? cap.tema : `#${id}`;
+      if (!confirm(`¿Está seguro de eliminar permanentemente la capacitación "${etiqueta}"?\nEsta acción no se puede deshacer.`)) {
+        return;
+      }
+
+      try {
+        const qs = `admin_user=${encodeURIComponent(usuarioActual.username)}`;
+        let res = await fetch(`/api/programacion/${id}?${qs}`, { method: "DELETE", cache: "no-store" });
+        if (res.status === 405) {
+          res = await fetch(`/api/programacion/${id}/eliminar?${qs}`, { method: "POST", cache: "no-store" });
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          if (res.status === 404 && (err.detail === "Not Found" || !err.detail)) {
+            return alert("El servidor (server.py) está ejecutando una versión anterior sin la ruta de eliminación.\nReinicie 'python server.py' (Ctrl+C y vuelva a iniciarlo) e intente nuevamente.");
+          }
+          return alert(`No se pudo eliminar la capacitación (HTTP ${res.status}): ${err.detail || "Error desconocido"}`);
+        }
+
+        programacionesData = programacionesData.filter(x => x.id !== id);
+        programacionesTodas = programacionesTodas.filter(x => x.id !== id);
+        if (programacionActivaId === id) programacionActivaId = null;
+        renderListaProgramacion();
+        renderKPIsGraficos();
+      } catch (e) {
+        alert("Error de conexión al eliminar la capacitación: " + e.message);
+      }
+    }
+
+    function seleccionarCapacitacionProgramada(id) {
+      const cap = programacionesData.find(x => x.id === id);
+      if (!cap) return;
+
+      if (registroEditandoId !== null) {
+        cancelarEdicionRegistro(false);
+      }
+
+      programacionActivaId = cap.id;
+      document.getElementById("regTema").value = cap.tema;
+      document.getElementById("regTemario").value = cap.temario || "";
+      if (!document.getElementById("regFecha").value) {
+        document.getElementById("regFecha").value = new Date().toISOString().split("T")[0];
+      }
+      if (cap.sede) document.getElementById("regSede").value = cap.sede;
+      if (cap.hora) document.getElementById("regHoraInicio").value = cap.hora;
+      if (cap.area) document.getElementById("regArea").value = cap.area;
+      if (cap.es_emergente) document.getElementById("regTipo").value = "Auditoría";
+
+      document.getElementById("programacionView").classList.add("hidden");
+      document.getElementById("appMainView").classList.remove("hidden");
+      switchTab("tabRegistro");
+    }
+
+    function sincronizarMesEmergenteDesdeSemana() {
+      const sem = normalizarSemana(document.getElementById("emgSemana").value);
+      document.getElementById("emgMes").value = obtenerMesDesdeSemana(sem);
+    }
+
+    function abrirModalEmergente() {
+      document.getElementById("alertaDuplicadoEmergente").classList.add("hidden");
+      document.getElementById("formEmergente").reset();
+      const semActual = obtenerSemanaActual();
+      document.getElementById("emgSemana").value = String(semActual);
+      document.getElementById("emgMes").value = obtenerMesDesdeSemana(semActual);
+      document.getElementById("modalEmergente").classList.remove("hidden");
+    }
+
+    function cerrarModalEmergente() {
+      document.getElementById("modalEmergente").classList.add("hidden");
+    }
+
+    function autocompletarTemarioEmergente() {
+      const val = document.getElementById("emgTema").value.trim();
+      const found = maestrosData.temas.find(t => t.tema.toLowerCase() === val.toLowerCase());
+      if (found) document.getElementById("emgTemario").value = found.temario;
+    }
+
+    async function crearCapacitacionEmergente(irAlRegistro = false) {
+      const form = document.getElementById("formEmergente");
+      if (!form.reportValidity()) return;
+
+      document.getElementById("alertaDuplicadoEmergente").classList.add("hidden");
+
+      const mes = document.getElementById("emgMes").value;
+      const semana = normalizarSemana(document.getElementById("emgSemana").value);
+      const sede = document.getElementById("emgSede").value.trim();
+      const area = document.getElementById("emgArea").value.trim();
+      const tema = document.getElementById("emgTema").value.trim();
+      const temario = document.getElementById("emgTemario").value.trim();
+      const motivo = document.getElementById("emgMotivo").value.trim();
+
+      const temaNorm = normalizarTexto(tema);
+
+      const duplicado = programacionesData.find(p => {
+        if (normalizarEmpresa(p.empresa) !== empresaSeleccionada) return false;
+        if (normalizarSemana(p.semana) !== semana) return false;
+        const pTema = normalizarTexto(p.tema);
+        return pTema === temaNorm || (temaNorm.length > 6 && (pTema.includes(temaNorm) || temaNorm.includes(pTema)));
+      });
+
+      if (duplicado) {
+        const alerta = document.getElementById("alertaDuplicadoEmergente");
+        document.getElementById("detalleDuplicadoTexto").innerHTML =
+          `Ya existe en <b>${empresaSeleccionada}</b> para la <b>Semana ${semana}</b> el tema: <i>"${duplicado.tema}"</i> (Estado: <b>${duplicado.estado}</b>). Búsquelo en la lista y selecciónelo.`;
+        alerta.classList.remove("hidden");
+        return;
+      }
+
+      const nueva = {
+        empresa: empresaSeleccionada,
+        mes,
+        semana,
+        sede,
+        area,
+        tema,
+        temario,
+        motivo,
+        estado: calcularEstadoProgramacion({ estado: "PENDIENTE", semana }),
+        es_emergente: true,
+        creado_por: usuarioActual ? usuarioActual.username : "sistema"
+      };
+
+      const res = await fetch("/api/programacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nueva)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        document.getElementById("detalleDuplicadoTexto").textContent = err.detail || "No se pudo crear la capacitación.";
+        document.getElementById("alertaDuplicadoEmergente").classList.remove("hidden");
+        return;
+      }
+
+      const creadaRaw = await res.json();
+      const semanaFinal = normalizarSemana(creadaRaw.semana ?? semana);
+      const creada = {
+        ...nueva,
+        ...creadaRaw,
+        empresa: normalizarEmpresa(creadaRaw.empresa || empresaSeleccionada),
+        semana: semanaFinal,
+        mes: normalizarMes(creadaRaw.mes || mes, semanaFinal),
+        estado: calcularEstadoProgramacion({ estado: creadaRaw.estado || "PENDIENTE", semana: semanaFinal }),
+        es_emergente: true
+      };
+
+      programacionesData.unshift(creada);
+      programacionesTodas.unshift(creada);
+
+      // Asegurar que los filtros actuales no oculten la tarjeta emergente recién creada
+      const elTexto = document.getElementById("filtroProgTexto");
+      const elMes = document.getElementById("filtroProgMes");
+      const elSemana = document.getElementById("filtroProgSemana");
+      const elEstado = document.getElementById("filtroProgEstado");
+
+      if (elTexto.value.trim() !== "") elTexto.value = "";
+      if (elMes.value !== "TODOS" && elMes.value !== creada.mes) elMes.value = "TODOS";
+      if (elSemana.value !== "TODAS" && parseInt(elSemana.value, 10) !== creada.semana) elSemana.value = "TODAS";
+      if (elEstado.value !== "TODOS" && elEstado.value !== creada.estado && elEstado.value !== "EMERGENTE") {
+        elEstado.value = "EMERGENTE";
+      }
+
+      renderListaProgramacion();
+      cerrarModalEmergente();
+
+      if (irAlRegistro) {
+        seleccionarCapacitacionProgramada(creada.id);
+      } else {
+        const contenedor = document.getElementById("listaProgramacionCards");
+        if (contenedor) contenedor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    document.getElementById("formEmergente").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await crearCapacitacionEmergente(false);
+    });
+
+    function extraerCamposPlanAnual(rawRow) {
+      const indexado = {};
+      Object.keys(rawRow || {}).forEach(k => {
+        indexado[normalizarTexto(k)] = rawRow[k];
+      });
+
+      const pick = (...claves) => {
+        for (const c of claves) {
+          const val = indexado[normalizarTexto(c)];
+          if (val !== undefined && val !== null && String(val).trim() !== "") {
+            return String(val).trim();
+          }
+        }
+        return "";
+      };
+
+      const empRaw = pick("empresa", "razon social", "razon_social");
+      const semRaw = pick("semana", "sem", "n semana", "nro semana");
+      const mesRaw = pick("mes");
+      const sedeRaw = pick("sede", "fundo", "planta", "local");
+      const areaRaw = pick("area", "área");
+      const temaRaw = pick("tema", "capacitacion", "capacitación");
+      const temarioRaw = pick("temario", "contenido", "detalle");
+
+      const semana = normalizarSemana(semRaw || 1);
+      const mes = normalizarMes(mesRaw, semana);
+      const empresa = normalizarEmpresa(empRaw || empresaSeleccionada, empresaSeleccionada);
+
+      return {
+        empresa,
+        mes,
+        semana,
+        sede: sedeRaw,
+        area: areaRaw,
+        tema: temaRaw,
+        temario: temarioRaw,
+        estado: "PENDIENTE",
+        es_emergente: false
+      };
+    }
+
+    function actualizarProgresoPlanAnual(porcentaje, mensaje = "Cargando Plan Anual...") {
+      const box = document.getElementById("estadoCargaPlanAnual");
+      const pctEl = document.getElementById("porcentajePlanAnual");
+      const txtEl = document.getElementById("textoEstadoPlanAnual");
+      const barEl = document.getElementById("barraProgresoPlanAnual");
+
+      const pctClamp = Math.min(100, Math.max(0, Math.round(porcentaje)));
+      box.classList.remove("hidden");
+      pctEl.textContent = `${pctClamp}%`;
+      txtEl.textContent = mensaje;
+      barEl.style.width = `${pctClamp}%`;
+    }
+
+    function ocultarProgresoPlanAnual() {
+      setTimeout(() => {
+        document.getElementById("estadoCargaPlanAnual").classList.add("hidden");
+        document.getElementById("barraProgresoPlanAnual").style.width = "0%";
+        document.getElementById("porcentajePlanAnual").textContent = "0%";
+      }, 1500);
+    }
+
+    function leerExcelConProgreso(file, onProgress, callback) {
+      const reader = new FileReader();
+
+      reader.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const pctLectura = (e.loaded / e.total) * 35;
+          onProgress(pctLectura, "Leyendo archivo Excel...");
+        }
+      };
+
+      reader.onload = (e) => {
+        onProgress(40, "Procesando filas...");
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        onProgress(45, "Preparando datos...");
+        callback(rows);
+      };
+
+      reader.onerror = () => {
+        alert("Error al leer el archivo Excel.");
+        ocultarProgresoPlanAnual();
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function importarPlanAnualExcel(ev) {
+      const inputEl = ev.target;
+      if (!esAdmin()) {
+        inputEl.value = "";
+        return alert("Solo el administrador puede cargar el Plan Anual.");
+      }
+      const file = inputEl.files[0];
+      if (!file) return;
+
+      actualizarProgresoPlanAnual(5, "Iniciando carga...");
+
+      leerExcelConProgreso(file, actualizarProgresoPlanAnual, async (rows) => {
+        const items = rows
+          .map(r => extraerCamposPlanAnual(r))
+          .filter(x => x.tema);
+
+        if (items.length === 0) {
+          alert("El Excel no tiene filas válidas con tema. Asegúrese de incluir columnas como Empresa, Área, Tema, Temario, Semana, Mes y Sede.");
+          ocultarProgresoPlanAnual();
+          inputEl.value = "";
+          return;
+        }
+
+        const tamanoLote = 50;
+        let totalInsertados = 0;
+        const totalLotes = Math.ceil(items.length / tamanoLote);
+
+        try {
+          for (let i = 0; i < totalLotes; i++) {
+            const lote = items.slice(i * tamanoLote, (i + 1) * tamanoLote);
+            const pctLote = 45 + (((i + 1) / totalLotes) * 50);
+            actualizarProgresoPlanAnual(pctLote, `Subiendo lote ${i + 1} de ${totalLotes}...`);
+
+            const res = await fetch(`/api/programacion/bulk?admin_user=${encodeURIComponent(usuarioActual.username)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(lote)
+            });
+
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || "Error al subir el lote al servidor");
+            }
+
+            const data = await res.json();
+            totalInsertados += (data.insertados ?? lote.length);
+          }
+
+          actualizarProgresoPlanAnual(100, `Completado (${totalInsertados} registros)`);
+          await cargarProgramacionServidor();
+          alert(`✅ Se importaron ${totalInsertados} capacitaciones del Plan Anual.`);
+        } catch (err) {
+          actualizarProgresoPlanAnual(100, "Error en la carga");
+          alert("❌ No se pudo completar la importación: " + err.message);
+        } finally {
+          ocultarProgresoPlanAnual();
+          inputEl.value = "";
+        }
+      });
+    }
+
+    async function cargarDatosServidor() {
+      const tareas = [
+        fetch("/api/registros", { cache: "no-store" }),
+        fetch("/api/programacion", { cache: "no-store" })
+      ];
+      const [resReg, resProgTodas] = await Promise.all(tareas);
+      if (resReg && resReg.ok) {
+        registrosServidor = await resReg.json();
+      }
+      if (resProgTodas && resProgTodas.ok) {
+        programacionesTodas = await resProgTodas.json();
+        if (empresaSeleccionada) {
+          programacionesData = programacionesTodas.filter(p => normalizarEmpresa(p.empresa) === empresaSeleccionada);
+          renderListaProgramacion();
+        }
+      }
+      renderKPIsGraficos();
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function mostrarTooltipKpi(ev, el) {
+      const tip = document.getElementById("kpiChartTooltip");
+      if (!tip || !el) return;
+      const label = el.dataset.label || "";
+      const prog = parseInt(el.dataset.prog || "0", 10);
+      const ejec = parseInt(el.dataset.ejec || "0", 10);
+      const pct = prog > 0 ? (ejec / prog) * 100 : (ejec > 0 ? 100 : 0);
+
+      let colorBadge = "bg-amber-500 text-white";
+      let colorTexto = "text-amber-300";
+      let estadoLabel = "En progreso";
+      if (pct <= 0) {
+        colorBadge = "bg-red-600 text-white";
+        colorTexto = "text-red-400";
+        estadoLabel = "Sin ejecución";
+      } else if (pct >= 100) {
+        colorBadge = "bg-emerald-600 text-white";
+        colorTexto = "text-emerald-400";
+        estadoLabel = "Meta alcanzada";
+      }
+
+      tip.innerHTML = `
+        <div class="font-bold text-white border-b border-slate-700 pb-1 mb-1.5 truncate max-w-[240px]">${escapeHtmlAttr(label)}</div>
+        <div class="flex justify-between gap-4 text-[11px] text-slate-200">
+          <span>🟦 Programadas:</span><span class="font-bold">${prog.toLocaleString("es-PE")}</span>
+        </div>
+        <div class="flex justify-between gap-4 text-[11px] text-slate-200 mt-0.5">
+          <span>🟩 Ejecutadas:</span><span class="font-bold">${ejec.toLocaleString("es-PE")}</span>
+        </div>
+        <div class="flex items-center justify-between gap-3 mt-2 pt-1.5 border-t border-slate-700">
+          <span class="text-[11px] font-semibold ${colorTexto}">Ejecución (${estadoLabel}):</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${colorBadge}">${pct.toFixed(1)}%</span>
+        </div>
+      `;
+      tip.classList.remove("hidden");
+      moverTooltipKpi(ev);
+    }
+
+    function moverTooltipKpi(ev) {
+      const tip = document.getElementById("kpiChartTooltip");
+      if (!tip || tip.classList.contains("hidden")) return;
+      const pad = 14;
+      const rect = tip.getBoundingClientRect();
+      let left = ev.clientX + pad;
+      let top = ev.clientY - rect.height - pad;
+      if (left + rect.width > window.innerWidth - 8) {
+        left = ev.clientX - rect.width - pad;
+      }
+      if (top < 8) {
+        top = ev.clientY + pad;
+      }
+      tip.style.left = `${Math.max(8, left)}px`;
+      tip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function ocultarTooltipKpi() {
+      const tip = document.getElementById("kpiChartTooltip");
+      if (tip) tip.classList.add("hidden");
+    }
+
+    function onClickBarraKpi(el) {
+      if (!el) return;
+      const tipo = el.dataset.filterType;
+      const key = el.dataset.filterKey;
+      const label = el.dataset.label || key;
+      if (!tipo || !key) return;
+      toggleFiltroKpi(tipo, key, label);
+    }
+
+    function toggleFiltroKpi(tipo, key, label) {
+      if (kpiFiltros[tipo] && kpiFiltros[tipo].key === key) {
+        kpiFiltros[tipo] = null;
+      } else {
+        kpiFiltros[tipo] = { key, label };
+      }
+      ocultarTooltipKpi();
+      renderKPIsGraficos();
+    }
+
+    function limpiarFiltrosKpi(tipo = null) {
+      if (tipo && Object.prototype.hasOwnProperty.call(kpiFiltros, tipo)) {
+        kpiFiltros[tipo] = null;
+      } else {
+        kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
+      }
+      ocultarTooltipKpi();
+      renderKPIsGraficos();
+    }
+
+    function renderBarraFiltrosKpi() {
+      const bar = document.getElementById("kpiFiltrosActivosBar");
+      const pillsEl = document.getElementById("kpiFiltrosPills");
+      if (!bar || !pillsEl) return;
+
+      const meta = [
+        ["empresa", "🏭 Empresa"],
+        ["area", "🏢 Área"],
+        ["sede", "📍 Sede"],
+        ["mes", "🗓️ Mes"]
+      ];
+      const activos = meta.filter(([k]) => Boolean(kpiFiltros[k]));
+      if (activos.length === 0) {
+        bar.classList.add("hidden");
+        pillsEl.innerHTML = "";
+        return;
+      }
+
+      bar.classList.remove("hidden");
+      pillsEl.innerHTML = activos.map(([k, titulo]) => `
+        <button type="button" onclick="limpiarFiltrosKpi('${k}')"
+          class="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm transition">
+          <span>${titulo}: ${escapeHtmlAttr(kpiFiltros[k].label)}</span>
+          <span class="text-emerald-600">✕</span>
+        </button>
+      `).join("");
+    }
+
+    function renderGraficoBarrasVerticales(containerId, items, opciones = {}) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+
+      const progBarColor = opciones.progBarColor || "bg-blue-500 hover:bg-blue-600";
+      const ejecBarColor = opciones.ejecBarColor || "bg-emerald-600 hover:bg-emerald-700";
+      const emptyText = opciones.emptyText || "Sin registros";
+      const minColWidth = opciones.minColWidth || "68px";
+      const alturaPx = opciones.alturaPx || 145;
+      const filterType = opciones.filterType || "";
+      const selectedKey = opciones.selectedKey || null;
+
+      if (!items || items.length === 0) {
+        el.innerHTML = `<div class="h-44 flex items-center justify-center text-xs text-gray-400 bg-gray-50/70 rounded-lg border border-dashed border-gray-200">${emptyText}</div>`;
+        return;
+      }
+
+      const maxVal = Math.max(...items.map(i => Math.max(i.programados || 0, i.ejecutados || 0)), 1);
+
+      const columnas = items.map(item => {
+        const prog = item.programados || 0;
+        const ejec = item.ejecutados || 0;
+        const pctHProg = prog > 0 ? Math.max(6, Math.round((prog / maxVal) * 100)) : 0;
+        const pctHEjec = ejec > 0 ? Math.max(6, Math.round((ejec / maxVal) * 100)) : 0;
+
+        const progStyle = prog > 0 ? `height: ${pctHProg}%;` : `height: 3px;`;
+        const ejecStyle = ejec > 0 ? `height: ${pctHEjec}%;` : `height: 3px;`;
+
+        const progClass = prog > 0 ? `${progBarColor} rounded-t-md shadow-sm transition-all duration-300` : `bg-gray-200 rounded-t-sm`;
+        const ejecClass = ejec > 0 ? `${ejecBarColor} rounded-t-md shadow-sm transition-all duration-300` : `bg-red-200 rounded-t-sm`;
+        const labelSafe = escapeHtmlAttr(item.label || "Sin dato");
+        const keySafe = escapeHtmlAttr(item.filterKey ?? item.label ?? "");
+
+        const esSeleccionado = Boolean(selectedKey && item.filterKey === selectedKey);
+        const claseSeleccion = selectedKey
+          ? (esSeleccionado
+              ? "ring-2 ring-emerald-500 bg-emerald-50/90 shadow-sm opacity-100"
+              : "opacity-45 hover:opacity-90")
+          : "hover:bg-slate-50/80";
+
+        return `
+          <div class="flex flex-col items-center flex-1 shrink-0 cursor-pointer rounded-lg px-1 pt-1 transition ${claseSeleccion}"
+            style="min-width: ${minColWidth};"
+            data-filter-type="${escapeHtmlAttr(filterType)}"
+            data-filter-key="${keySafe}"
+            data-label="${labelSafe}" data-prog="${prog}" data-ejec="${ejec}"
+            onclick="onClickBarraKpi(this)"
+            onmouseenter="mostrarTooltipKpi(event, this)"
+            onmousemove="moverTooltipKpi(event)"
+            onmouseleave="ocultarTooltipKpi()">
+            <div class="w-full flex items-end justify-center gap-1.5" style="height: ${alturaPx}px;">
+              <div class="flex flex-col items-center justify-end h-full w-6 sm:w-7">
+                <span class="text-[10px] font-bold ${prog > 0 ? 'text-blue-700' : 'text-gray-400'} mb-0.5 leading-none">${prog}</span>
+                <div class="w-full ${progClass}" style="${progStyle}"></div>
+              </div>
+              <div class="flex flex-col items-center justify-end h-full w-6 sm:w-7">
+                <span class="text-[10px] font-bold ${ejec > 0 ? 'text-emerald-700' : 'text-red-500'} mb-0.5 leading-none">${ejec}</span>
+                <div class="w-full ${ejecClass}" style="${ejecStyle}"></div>
+              </div>
+            </div>
+            <div class="w-full border-t border-gray-300 pt-1.5 mt-0.5 text-center">
+              <span class="block text-[10px] font-semibold ${esSeleccionado ? 'text-emerald-800 font-bold' : 'text-gray-700'} leading-tight truncate px-0.5">${labelSafe}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px]">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+              <span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span> Programadas
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span> Ejecutadas
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-fuchsia-700">
+              <span class="w-4 border-t-2 border-dashed border-fuchsia-600 inline-block"></span> Meta 100%
+            </span>
+          </div>
+          <span class="text-[10px] text-gray-400">Clic para filtrar · Cursor para %</span>
+        </div>
+        <div class="w-full overflow-x-auto pb-1">
+          <div class="relative pt-4">
+            <!-- Línea horizontal Meta 100% -->
+            <div class="pointer-events-none absolute left-0 right-0 top-4 z-10 border-t-2 border-dashed border-fuchsia-600 flex justify-end">
+              <span class="-mt-2.5 mr-1 bg-fuchsia-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-sm">Meta 100%</span>
+            </div>
+            <div class="relative flex items-end justify-around gap-1 px-1" style="background-image: linear-gradient(to top, rgba(229,231,235,0.45) 1px, transparent 1px); background-size: 100% 36px;">
+              ${columnas}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function obtenerMesDeRegistro(r) {
+      if (!r || !r.fecha) return "";
+      const m = parseInt(String(r.fecha).split("-")[1], 10) - 1;
+      return (!isNaN(m) && m >= 0 && m < 12) ? MESES_LISTA[m] : "";
+    }
+
+    function renderKPIsGraficos() {
+      renderBarraFiltrosKpi();
+
+      const fuenteTodas = programacionesTodas.length ? programacionesTodas : programacionesData;
+      const empresaActivaKpi = kpiFiltros.empresa ? kpiFiltros.empresa.key : null;
+
+      const lblAlcance = document.getElementById("lblKpiAlcance");
+      if (lblAlcance) {
+        lblAlcance.textContent = empresaActivaKpi
+          ? (EMPRESAS_INFO[empresaActivaKpi] ? EMPRESAS_INFO[empresaActivaKpi].razon : empresaActivaKpi)
+          : "Consolidado (SUREXPORT + POB)";
+      }
+
+      const matchProg = (p, ignorar = {}) => {
+        if (!ignorar.empresa && empresaActivaKpi && normalizarEmpresa(p.empresa) !== empresaActivaKpi) return false;
+        if (!ignorar.area && kpiFiltros.area) {
+          const areaKey = normalizarTexto((p.area || "Sin Área").toString().trim() || "Sin Área");
+          if (areaKey !== kpiFiltros.area.key) return false;
+        }
+        if (!ignorar.sede && kpiFiltros.sede) {
+          const sedeKey = normalizarTexto((p.sede || "Sin Sede").toString().trim() || "Sin Sede");
+          if (sedeKey !== kpiFiltros.sede.key) return false;
+        }
+        if (!ignorar.mes && kpiFiltros.mes) {
+          const mesNom = normalizarMes(p.mes, normalizarSemana(p.semana));
+          if (mesNom !== kpiFiltros.mes.key) return false;
+        }
+        return true;
+      };
+
+      const matchReg = (r, ignorar = {}) => {
+        if (!ignorar.empresa && empresaActivaKpi && normalizarEmpresa(r.empresa) !== empresaActivaKpi) return false;
+        if (!ignorar.area && kpiFiltros.area) {
+          const areaKey = normalizarTexto((r.area || "Sin Área").toString().trim() || "Sin Área");
+          if (areaKey !== kpiFiltros.area.key) return false;
+        }
+        if (!ignorar.sede && kpiFiltros.sede) {
+          const sedeKey = normalizarTexto((r.sede || "Sin Sede").toString().trim() || "Sin Sede");
+          if (sedeKey !== kpiFiltros.sede.key) return false;
+        }
+        if (!ignorar.mes && kpiFiltros.mes) {
+          if (obtenerMesDeRegistro(r) !== kpiFiltros.mes.key) return false;
+        }
+        return true;
+      };
+
+      // Datos filtrados con TODOS los filtros activos para tarjetas 1..4 y pastel
+      const filtrados = registrosServidor.filter(r => matchReg(r));
+      const progsFiltradas = fuenteTodas.filter(p => matchProg(p));
+
+      document.getElementById("kpiTotalActas").textContent = filtrados.length;
+      const totPart = filtrados.reduce((acc, r) => acc + r.total_capacitados, 0);
+      const totHoras = filtrados.reduce((acc, r) => acc + (parseFloat(r.total_horas) || 0) * r.total_capacitados, 0);
+      document.getElementById("kpiTotalParticipantes").textContent = totPart;
+      document.getElementById("kpiTotalHoras").textContent = totHoras.toFixed(1);
+      document.getElementById("kpiPromedioAsist").textContent = filtrados.length ? Math.round(totPart / filtrados.length) : 0;
+
+      // Nueva Tarjeta KPI 5: Programados vs. Ejecutados por Mes (mes seleccionado o mes actual)
+      const mesTarjeta = kpiFiltros.mes ? kpiFiltros.mes.key : MESES_LISTA[new Date().getMonth()];
+      const progsMesTarjeta = fuenteTodas.filter(p =>
+        matchProg(p, { mes: true }) && normalizarMes(p.mes, normalizarSemana(p.semana)) === mesTarjeta
+      );
+      const actasMesTarjeta = registrosServidor.filter(r =>
+        matchReg(r, { mes: true }) && obtenerMesDeRegistro(r) === mesTarjeta
+      ).length;
+
+      let ejecMesTarjeta = 0;
+      let pendMesTarjeta = 0;
+      let noEjecMesTarjeta = 0;
+      progsMesTarjeta.forEach(p => {
+        const est = calcularEstadoProgramacion(p);
+        if (est === "EJECUTADO") ejecMesTarjeta++;
+        else if (est === "NO EJECUTADO") noEjecMesTarjeta++;
+        else pendMesTarjeta++;
+      });
+      const totalProgMesTarjeta = progsMesTarjeta.length;
+      const ejecFinalMesTarjeta = Math.max(ejecMesTarjeta, actasMesTarjeta);
+      const pctMesTarjeta = totalProgMesTarjeta > 0 ? (ejecFinalMesTarjeta / totalProgMesTarjeta) * 100 : (ejecFinalMesTarjeta > 0 ? 100 : 0);
+
+      document.getElementById("kpiMesCardLabel").textContent = mesTarjeta;
+      document.getElementById("kpiMesEjecNum").textContent = ejecFinalMesTarjeta.toLocaleString("es-PE");
+      document.getElementById("kpiMesProgNum").textContent = totalProgMesTarjeta.toLocaleString("es-PE");
+      const badgeMesEl = document.getElementById("kpiMesProgPct");
+      if (badgeMesEl) {
+        badgeMesEl.textContent = `${pctMesTarjeta.toFixed(1)}%`;
+        badgeMesEl.className = "px-1.5 py-0.5 rounded-full text-[10px] font-extrabold " + (
+          pctMesTarjeta <= 0
+            ? "bg-red-100 text-red-700"
+            : pctMesTarjeta >= 100
+              ? "bg-emerald-100 text-emerald-700"
+              : "bg-amber-100 text-amber-800"
+        );
+      }
+      const pendTxtEl = document.getElementById("kpiMesPendientesTexto");
+      if (pendTxtEl) {
+        if (totalProgMesTarjeta === 0) {
+          pendTxtEl.className = "text-[11px] font-semibold text-gray-400 border-t border-emerald-100 pt-1.5 mt-2";
+          pendTxtEl.textContent = `Sin capacitaciones programadas en ${mesTarjeta}`;
+        } else if (pendMesTarjeta === 0 && noEjecMesTarjeta === 0) {
+          pendTxtEl.className = "text-[11px] font-semibold text-emerald-700 border-t border-emerald-100 pt-1.5 mt-2";
+          pendTxtEl.textContent = `✅ Todas ejecutadas en ${mesTarjeta}`;
+        } else if (noEjecMesTarjeta > 0) {
+          pendTxtEl.className = "text-[11px] font-semibold text-amber-800 border-t border-emerald-100 pt-1.5 mt-2";
+          pendTxtEl.textContent = `⏳ Pendientes en ${mesTarjeta}: ${pendMesTarjeta.toLocaleString("es-PE")} · ⚠️ No ejec.: ${noEjecMesTarjeta.toLocaleString("es-PE")}`;
+        } else {
+          pendTxtEl.className = "text-[11px] font-semibold text-amber-700 border-t border-emerald-100 pt-1.5 mt-2";
+          pendTxtEl.textContent = `⏳ Aún pendientes en ${mesTarjeta}: ${pendMesTarjeta.toLocaleString("es-PE")}`;
+        }
+      }
+
+      // 1. Gráfico pastel: Programados vs. Ejecutados (Plan de Programación filtrado)
+      const totalProgramados = progsFiltradas.length;
+      let ejecProg = 0;
+      let pendProg = 0;
+      let noEjecProg = 0;
+      progsFiltradas.forEach(p => {
+        const est = calcularEstadoProgramacion(p);
+        if (est === "EJECUTADO") ejecProg++;
+        else if (est === "NO EJECUTADO") noEjecProg++;
+        else pendProg++;
+      });
+
+      const pctEjec = totalProgramados ? (ejecProg / totalProgramados) * 100 : 0;
+      const pctPend = totalProgramados ? (pendProg / totalProgramados) * 100 : 0;
+      const pctNoEjec = totalProgramados ? (noEjecProg / totalProgramados) * 100 : 0;
+
+      document.getElementById("kpiTotalProgramados").textContent = totalProgramados.toLocaleString("es-PE");
+      document.getElementById("kpiProgPctCentro").textContent = `${pctEjec.toFixed(1)}%`;
+      document.getElementById("kpiProgEjecReal").textContent = `${ejecProg.toLocaleString("es-PE")} (${pctEjec.toFixed(1)}%)`;
+      document.getElementById("kpiProgPendientes").textContent = `${pendProg.toLocaleString("es-PE")} (${pctPend.toFixed(1)}%)`;
+      document.getElementById("kpiProgNoEjecutados").textContent = `${noEjecProg.toLocaleString("es-PE")} (${pctNoEjec.toFixed(1)}%)`;
+
+      const pieEl = document.getElementById("pieProgEjec");
+      if (pieEl) {
+        if (totalProgramados === 0) {
+          pieEl.style.background = "conic-gradient(#e5e7eb 0% 100%)";
+        } else {
+          const corte1 = pctEjec;
+          const corte2 = pctEjec + pctPend;
+          pieEl.style.background = `conic-gradient(#059669 0% ${corte1}%, #f59e0b ${corte1}% ${corte2}%, #dc2626 ${corte2}% 100%)`;
+        }
+      }
+
+      // 2. Gráfico de barras verticales comparativo: Cumplimiento por Áreas (ignora filtro propio de área para poder cambiar selección)
+      const areasMap = {};
+      const ensureArea = (raw) => {
+        const lbl = (raw || "Sin Área").toString().trim() || "Sin Área";
+        const key = normalizarTexto(lbl);
+        if (!areasMap[key]) areasMap[key] = { filterKey: key, label: lbl, programados: 0, ejecProg: 0, actas: 0 };
+        return areasMap[key];
+      };
+      fuenteTodas.filter(p => matchProg(p, { area: true })).forEach(p => {
+        const entry = ensureArea(p.area);
+        entry.programados++;
+        if (calcularEstadoProgramacion(p) === "EJECUTADO") entry.ejecProg++;
+      });
+      registrosServidor.filter(r => matchReg(r, { area: true })).forEach(r => {
+        ensureArea(r.area).actas++;
+      });
+      const areasItems = Object.values(areasMap)
+        .map(a => ({ filterKey: a.filterKey, label: a.label, programados: a.programados, ejecutados: Math.max(a.ejecProg, a.actas) }))
+        .sort((a, b) => b.programados - a.programados || b.ejecutados - a.ejecutados);
+      renderGraficoBarrasVerticales("kpiCumplimientoAreas", areasItems, {
+        filterType: "area",
+        selectedKey: kpiFiltros.area ? kpiFiltros.area.key : null,
+        minColWidth: "78px",
+        alturaPx: 140
+      });
+
+      // 3. Gráfico de barras verticales comparativo: Cumplimiento por Empresa (ignora filtro de empresa para mostrar en qué empresa(s) está el área/sede/mes elegido)
+      const empMap = {
+        SUREXPORT: { filterKey: "SUREXPORT", label: "SUREXPORT", programados: 0, ejecProg: 0, actas: 0 },
+        POB: { filterKey: "POB", label: "POB", programados: 0, ejecProg: 0, actas: 0 }
+      };
+      fuenteTodas.filter(p => matchProg(p, { empresa: true })).forEach(p => {
+        const em = normalizarEmpresa(p.empresa);
+        if (!empMap[em]) empMap[em] = { filterKey: em, label: em, programados: 0, ejecProg: 0, actas: 0 };
+        empMap[em].programados++;
+        if (calcularEstadoProgramacion(p) === "EJECUTADO") empMap[em].ejecProg++;
+      });
+      registrosServidor.filter(r => matchReg(r, { empresa: true })).forEach(r => {
+        const em = normalizarEmpresa(r.empresa);
+        if (!empMap[em]) empMap[em] = { filterKey: em, label: em, programados: 0, ejecProg: 0, actas: 0 };
+        empMap[em].actas++;
+      });
+      const empItems = Object.values(empMap).map(e => ({
+        filterKey: e.filterKey,
+        label: e.label,
+        programados: e.programados,
+        ejecutados: Math.max(e.ejecProg, e.actas)
+      }));
+      renderGraficoBarrasVerticales("kpiCumplimientoEmpresa", empItems, {
+        filterType: "empresa",
+        selectedKey: kpiFiltros.empresa ? kpiFiltros.empresa.key : null,
+        minColWidth: "105px",
+        alturaPx: 140
+      });
+
+      // 4. Gráfico de barras verticales comparativo: Cumplimiento por Sede (ignora filtro propio de sede)
+      const sedeMap = {};
+      const ensureSede = (raw) => {
+        const lbl = (raw || "Sin Sede").toString().trim() || "Sin Sede";
+        const key = normalizarTexto(lbl);
+        if (!sedeMap[key]) sedeMap[key] = { filterKey: key, label: lbl, programados: 0, ejecProg: 0, actas: 0 };
+        return sedeMap[key];
+      };
+      fuenteTodas.filter(p => matchProg(p, { sede: true })).forEach(p => {
+        const entry = ensureSede(p.sede);
+        entry.programados++;
+        if (calcularEstadoProgramacion(p) === "EJECUTADO") entry.ejecProg++;
+      });
+      registrosServidor.filter(r => matchReg(r, { sede: true })).forEach(r => {
+        ensureSede(r.sede).actas++;
+      });
+      const sedeItems = Object.values(sedeMap)
+        .map(s => ({ filterKey: s.filterKey, label: s.label, programados: s.programados, ejecutados: Math.max(s.ejecProg, s.actas) }))
+        .sort((a, b) => b.programados - a.programados || b.ejecutados - a.ejecutados);
+      renderGraficoBarrasVerticales("kpiCumplimientoSede", sedeItems, {
+        filterType: "sede",
+        selectedKey: kpiFiltros.sede ? kpiFiltros.sede.key : null,
+        minColWidth: "78px",
+        alturaPx: 140
+      });
+
+      // 5. Gráfico de barras verticales comparativo: Capacitaciones por Mes (ignora filtro propio de mes)
+      const mesesCortos = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
+      const mesProg = Array(12).fill(0);
+      const mesEjecProg = Array(12).fill(0);
+      const mesActas = Array(12).fill(0);
+
+      fuenteTodas.filter(p => matchProg(p, { mes: true })).forEach(p => {
+        const mesNombre = normalizarMes(p.mes, normalizarSemana(p.semana));
+        const idxMes = MESES_LISTA.indexOf(mesNombre);
+        if (idxMes >= 0 && idxMes < 12) {
+          mesProg[idxMes]++;
+          if (calcularEstadoProgramacion(p) === "EJECUTADO") mesEjecProg[idxMes]++;
+        }
+      });
+      registrosServidor.filter(r => matchReg(r, { mes: true })).forEach(r => {
+        const mesNom = obtenerMesDeRegistro(r);
+        const idxMes = MESES_LISTA.indexOf(mesNom);
+        if (idxMes >= 0 && idxMes < 12) mesActas[idxMes]++;
+      });
+      const mesItems = mesesCortos.map((label, idx) => ({
+        filterKey: MESES_LISTA[idx],
+        label,
+        programados: mesProg[idx],
+        ejecutados: Math.max(mesEjecProg[idx], mesActas[idx])
+      }));
+      renderGraficoBarrasVerticales("kpiMesesGrid", mesItems, {
+        filterType: "mes",
+        selectedKey: kpiFiltros.mes ? kpiFiltros.mes.key : null,
+        minColWidth: "66px",
+        alturaPx: 155
+      });
+
+      const admin = esAdmin();
+      const iconLapiz = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+      const iconPdf = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>`;
+      const iconTacho = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+
+      document.getElementById("historialTablaBody").innerHTML = registrosServidor.length
+        ? registrosServidor.map((r, idx) => {
+        const btnEditar = admin
+          ? `<button type="button" onclick="editarRegistroHistorial(${r.id})" title="Editar acta"
+               class="inline-flex items-center justify-center bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded shadow-sm transition">
+               ${iconLapiz}
+             </button>`
+          : "";
+        const btnPdf = `<button type="button" onclick="generarActaPdf(registrosServidor[${idx}])" title="Descargar Acta PDF"
+             class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 rounded text-[11px] font-bold shadow-sm transition">
+             ${iconPdf}<span>PDF</span>
+           </button>`;
+        const btnEliminar = admin
+          ? `<button type="button" onclick="eliminarRegistroHistorial(${r.id})" title="Eliminar acta"
+               class="inline-flex items-center justify-center bg-rose-700 hover:bg-rose-800 text-white p-1.5 rounded shadow-sm transition">
+               ${iconTacho}
+             </button>`
+          : "";
+
+        return `
+        <tr class="border-b hover:bg-gray-50">
+          <td class="p-2 font-bold">${normalizarEmpresa(r.empresa)}</td>
+          <td class="p-2">${r.codigo_acta}</td>
+          <td class="p-2">${r.fecha}</td>
+          <td class="p-2">${r.tema}</td>
+          <td class="p-2">${r.departamento} - ${r.area} - ${r.seccion}</td>
+          <td class="p-2 text-center">${r.total_capacitados}</td>
+          <td class="p-2">${r.creado_por}</td>
+          <td class="p-2">
+            <div class="flex items-center justify-center gap-1.5">
+              ${btnEditar}
+              ${btnPdf}
+              ${btnEliminar}
+            </div>
+          </td>
+        </tr>`;
+      }).join("")
+        : `<tr><td colspan="8" class="p-6 text-center text-gray-400">No hay actas registradas en el servidor.</td></tr>`;
+    }
+
+    async function cargarMaestrosServidor() {
+      const res = await fetch("/api/maestros", { cache: "no-store" });
+      maestrosData = await res.json();
+      document.getElementById("listaTemasMaestro").innerHTML = maestrosData.temas.map(t => `<option value="${t.tema}">`).join("");
+      document.getElementById("tablaMaestroTemas").innerHTML = maestrosData.temas.length
+        ? maestrosData.temas.map(t => `
+            <tr class="border-b hover:bg-gray-50">
+              <td class="p-2 font-semibold">${t.tema || ""}</td>
+              <td class="p-2">${t.temario || ""}</td>
+              <td class="p-2">${t.categoria || ""}</td>
+              <td class="p-2">${t.area_responsable || ""}</td>
+            </tr>`).join("")
+        : `<tr><td colspan="4" class="p-4 text-center text-gray-400">Sin temas registrados</td></tr>`;
+      const deps = [...new Set(maestrosData.das.map(d => d.departamento))];
+      document.getElementById("listaDepDas").innerHTML = deps.map(d => `<option value="${d}">`).join("");
+      document.getElementById("tablaMaestroDas").innerHTML = maestrosData.das.length
+        ? maestrosData.das.map(d => `<tr class="border-b hover:bg-gray-50"><td class="p-2">${d.departamento}</td><td class="p-2">${d.area}</td><td class="p-2">${d.seccion}</td></tr>`).join("")
+        : `<tr><td colspan="3" class="p-4 text-center text-gray-400">Sin registros DAS cargados</td></tr>`;
+    }
+
+    function autocompletarTemario() {
+      const val = document.getElementById("regTema").value.trim();
+      const found = maestrosData.temas.find(t => t.tema.toLowerCase() === val.toLowerCase());
+      if (found) document.getElementById("regTemario").value = found.temario;
+    }
+
+    function filtrarAreaDas() {
+      const dep = document.getElementById("regDepartamento").value.trim().toLowerCase();
+      const areas = [...new Set(maestrosData.das.filter(d => d.departamento.toLowerCase() === dep).map(d => d.area))];
+      document.getElementById("listaAreaDas").innerHTML = areas.map(a => `<option value="${a}">`).join("");
+    }
+
+    function filtrarSeccionDas() {
+      const dep = document.getElementById("regDepartamento").value.trim().toLowerCase();
+      const area = document.getElementById("regArea").value.trim().toLowerCase();
+      const secs = [...new Set(maestrosData.das.filter(d => d.departamento.toLowerCase() === dep && d.area.toLowerCase() === area).map(d => d.seccion))];
+      document.getElementById("listaSeccionDas").innerHTML = secs.map(s => `<option value="${s}">`).join("");
+    }
+
+    function buscarExpositorMaestro() {
+      const dni = document.getElementById("regExpDni").value.trim();
+      const p = maestrosData.personal.find(x => x.dni === dni);
+      if (p) {
+        document.getElementById("regExpNombre").value = p.nombres;
+        document.getElementById("regExpCargo").value = p.cargo;
+        document.getElementById("regExpInstitucion").value = document.getElementById("infoRazonSocial").value || EMPRESAS_INFO[empresaSeleccionada].razon;
+      }
+    }
+
+    function buscarPersonalPorDni() {
+      const dni = document.getElementById("asistDni").value.trim();
+      if (dni.length === 8) {
+        const p = maestrosData.personal.find(x => x.dni === dni);
+        if (p) {
+          document.getElementById("asistNombres").value = p.nombres;
+          document.getElementById("asistCargo").value = p.cargo;
+        }
+      }
+    }
+
+    function toggleScanner() {
+      const container = document.getElementById("scannerContainer");
+      if (scannerActive) {
+        stopScanner();
+      } else {
+        container.classList.remove("hidden");
+        scannerActive = true;
+        codeReader = new ZXing.BrowserBarcodeReader();
+        codeReader.decodeFromVideoDevice(null, 'videoScanner', (result, err) => {
+          if (result) {
+            const scannedText = result.getText().trim();
+            document.getElementById("asistDni").value = scannedText.substring(0, 8);
+            buscarPersonalPorDni();
+            stopScanner();
+          }
+        }).catch(err => console.error(err));
+      }
+    }
+
+    function stopScanner() {
+      if (codeReader) { codeReader.reset(); codeReader = null; }
+      scannerActive = false;
+      document.getElementById("scannerContainer").classList.add("hidden");
+    }
+
+    async function abrirCamaraEvidencia() {
+      const videoEl = document.getElementById("videoEvidenciaLive");
+      const liveContainer = document.getElementById("camaraLiveContainer");
+      const btnAbrir = document.getElementById("btnAbrirCamara");
+      const previewContainer = document.getElementById("previewEvidenciaContainer");
+
+      try {
+        mediaStreamEvidencia = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+        videoEl.srcObject = mediaStreamEvidencia;
+        btnAbrir.classList.add("hidden");
+        previewContainer.classList.add("hidden");
+        liveContainer.classList.remove("hidden");
+      } catch (err) {
+        alert("No se pudo acceder a la cámara en vivo. Verifique los permisos o asegúrese de ingresar por HTTPS / localhost.\nDetalle: " + err.message);
+      }
+    }
+
+    function cerrarCamaraEvidencia() {
+      if (mediaStreamEvidencia) {
+        mediaStreamEvidencia.getTracks().forEach(track => track.stop());
+        mediaStreamEvidencia = null;
+      }
+      document.getElementById("camaraLiveContainer").classList.add("hidden");
+      if (!fotoEvidenciaBase64) {
+        document.getElementById("btnAbrirCamara").classList.remove("hidden");
+      }
+    }
+
+    function capturarFotoEvidencia() {
+      const videoEl = document.getElementById("videoEvidenciaLive");
+      const canvas = document.getElementById("canvasEvidenciaCapture");
+      if (!videoEl.videoWidth) return;
+
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext("2d");
+
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      const hoy = new Date();
+      const fechaTexto = hoy.toLocaleDateString("es-PE");
+      fotoEvidenciaTimestamp = "Fecha de captura: " + fechaTexto;
+
+      const fontSize = Math.max(18, Math.round(canvas.width * 0.032));
+      ctx.font = `bold ${fontSize}px Arial`;
+      const textoEstampa = `FECHA: ${fechaTexto}`;
+      const textWidth = ctx.measureText(textoEstampa).width;
+      const padding = 12;
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.fillRect(
+        canvas.width - textWidth - padding * 2 - 15,
+        canvas.height - fontSize - padding * 2 - 15,
+        textWidth + padding * 2,
+        fontSize + padding * 1.5
+      );
+
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(
+        textoEstampa,
+        canvas.width - textWidth - padding - 15,
+        canvas.height - padding - 18
+      );
+
+      fotoEvidenciaBase64 = canvas.toDataURL("image/jpeg", 0.92);
+
+      document.getElementById("previewEvidenciaImg").src = fotoEvidenciaBase64;
+      document.getElementById("previewEvidenciaTimestamp").textContent = fotoEvidenciaTimestamp;
+      document.getElementById("previewEvidenciaContainer").classList.remove("hidden");
+      cerrarCamaraEvidencia();
+    }
+
+    async function guardarPersonalManual() {
+      const dni = document.getElementById("mPersDni").value.trim();
+      const nombres = document.getElementById("mPersNombres").value.trim();
+      const cargo = document.getElementById("mPersCargo").value.trim();
+      if (!dni || !nombres) return alert("Complete DNI y Nombres");
+      await fetch("/api/maestros/personal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify([{ dni, nombres, cargo }]) });
+      alert("Personal guardado"); cargarMaestrosServidor();
+    }
+
+    async function guardarTemaManual() {
+      const tema = document.getElementById("mTemaNombre").value.trim();
+      const temario = document.getElementById("mTemaContenido").value.trim();
+      const categoria = document.getElementById("mTemaCategoria").value.trim();
+      const area_responsable = document.getElementById("mTemaAreaResp").value.trim();
+      if (!tema || !temario) return alert("Complete al menos Tema y Temario");
+      await fetch("/api/maestros/temas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([{ tema, temario, categoria, area_responsable }])
+      });
+      document.getElementById("mTemaNombre").value = "";
+      document.getElementById("mTemaContenido").value = "";
+      document.getElementById("mTemaCategoria").value = "";
+      document.getElementById("mTemaAreaResp").value = "";
+      alert("Tema guardado");
+      cargarMaestrosServidor();
+    }
+
+    async function guardarDasManual() {
+      const departamento = document.getElementById("mDasDep").value.trim();
+      const area = document.getElementById("mDasArea").value.trim();
+      const seccion = document.getElementById("mDasSec").value.trim();
+      if (!departamento || !area || !seccion) return alert("Complete DAS");
+      await fetch("/api/maestros/das", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify([{ departamento, area, seccion }]) });
+      alert("DAS guardado"); cargarMaestrosServidor();
+    }
+
+    function leerExcel(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const wb = XLSX.read(e.target.result, { type: "binary" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        callback(rows);
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    function importarExcelPersonal(ev) {
+      leerExcel(ev.target.files[0], async (rows) => {
+        const items = rows.map(r => ({ dni: String(r.DNI || "").trim(), nombres: String(r.Nombres || "").trim(), cargo: String(r.Cargo || "").trim() })).filter(x => x.dni);
+        await fetch("/api/maestros/personal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(items) });
+        alert(`Cargados ${items.length} trabajadores`); cargarMaestrosServidor();
+      });
+    }
+
+    function actualizarProgresoTemas(porcentaje, mensaje = "Cargando Temas...") {
+      const box = document.getElementById("estadoCargaTemas");
+      const pctEl = document.getElementById("porcentajeTemas");
+      const txtEl = document.getElementById("textoEstadoTemas");
+      const barEl = document.getElementById("barraProgresoTemas");
+
+      const pctClamp = Math.min(100, Math.max(0, Math.round(porcentaje)));
+      box.classList.remove("hidden");
+      pctEl.textContent = `${pctClamp}%`;
+      txtEl.textContent = mensaje;
+      barEl.style.width = `${pctClamp}%`;
+    }
+
+    function ocultarProgresoTemas() {
+      setTimeout(() => {
+        document.getElementById("estadoCargaTemas").classList.add("hidden");
+        document.getElementById("barraProgresoTemas").style.width = "0%";
+        document.getElementById("porcentajeTemas").textContent = "0%";
+      }, 1500);
+    }
+
+    function normalizarEncabezadoExcel(txt) {
+      return (txt || "")
+        .toString()
+        .replace(/\uFEFF/g, "")
+        .replace(/\u00A0/g, " ")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    }
+
+    function hojaAMatrizConCombinadas(sheet) {
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+      const merges = sheet && Array.isArray(sheet["!merges"]) ? sheet["!merges"] : [];
+      merges.forEach(m => {
+        if (!m || !m.s || !m.e) return;
+        const valOrigen = (matrix[m.s.r] && matrix[m.s.r][m.s.c] !== undefined) ? matrix[m.s.r][m.s.c] : "";
+        if (String(valOrigen ?? "").trim() === "") return;
+        for (let r = m.s.r; r <= m.e.r; r++) {
+          if (!matrix[r]) matrix[r] = [];
+          for (let c = m.s.c; c <= m.e.c; c++) {
+            if (r === m.s.r && c === m.s.c) continue;
+            if (String(matrix[r][c] ?? "").trim() === "") {
+              matrix[r][c] = valOrigen;
+            }
+          }
+        }
+      });
+      return matrix;
+    }
+
+    function obtenerMuestraEncabezados(matrix) {
+      if (!Array.isArray(matrix)) return [];
+      for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+        const fila = (matrix[r] || []).map(c => String(c ?? "").trim()).filter(Boolean);
+        if (fila.length >= 2) return fila.slice(0, 12);
+      }
+      return [];
+    }
+
+    function extraerFilasTemasDesdeMatriz(matrix) {
+      if (!Array.isArray(matrix) || matrix.length === 0) {
+        return { ok: false, items: [], faltantes: ["Tema", "Temario", "Categoría", "Área Responsable"], muestra: [] };
+      }
+
+      let filaHeader = -1;
+      let idxTema = -1;
+      let idxTemario = -1;
+      let idxCategoria = -1;
+      let idxAreaResp = -1;
+      let mejorConteo = -1;
+      let mejoresFaltantes = ["Tema", "Temario", "Categoría", "Área Responsable"];
+
+      const maxScan = Math.min(matrix.length, 40);
+      for (let r = 0; r < maxScan; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        let t = -1, tm = -1, cat = -1, catFallback = -1, ar = -1, arFallback = -1;
+        for (let c = 0; c < fila.length; c++) {
+          const colNorm = normalizarEncabezadoExcel(fila[c]);
+          if (!colNorm) continue;
+          if ((colNorm === "tema" || colNorm === "temas" || colNorm === "tema de capacitacion" || colNorm === "tema capacitacion" || colNorm === "nombre del tema" || colNorm === "nombre tema") && t === -1) {
+            t = c;
+          } else if ((colNorm === "temario" || colNorm === "temarios" || colNorm === "contenido" || colNorm === "detalle temario" || colNorm === "detalle del temario") && tm === -1) {
+            tm = c;
+          } else if ((colNorm === "categoria" || colNorm === "categorias" || colNorm.startsWith("categoria ")) && cat === -1) {
+            cat = c;
+          } else if (colNorm.includes("categoria") && catFallback === -1) {
+            catFallback = c;
+          } else if ((colNorm === "area responsable" || colNorm === "areas responsables" || colNorm === "area resp" || colNorm.startsWith("area resp") || colNorm.includes("area responsable")) && ar === -1) {
+            ar = c;
+          } else if ((colNorm === "area" || colNorm === "areas" || colNorm === "responsable" || colNorm.includes("responsable")) && arFallback === -1) {
+            arFallback = c;
+          }
+        }
+        const catFinal = cat !== -1 ? cat : catFallback;
+        const arFinal = ar !== -1 ? ar : arFallback;
+        const encontrados = [t !== -1, tm !== -1, catFinal !== -1, arFinal !== -1].filter(Boolean).length;
+        if (encontrados > mejorConteo) {
+          mejorConteo = encontrados;
+          mejoresFaltantes = [];
+          if (t === -1) mejoresFaltantes.push("Tema");
+          if (tm === -1) mejoresFaltantes.push("Temario");
+          if (catFinal === -1) mejoresFaltantes.push("Categoría");
+          if (arFinal === -1) mejoresFaltantes.push("Área Responsable");
+        }
+        if (t !== -1 && tm !== -1 && catFinal !== -1 && arFinal !== -1) {
+          filaHeader = r;
+          idxTema = t;
+          idxTemario = tm;
+          idxCategoria = catFinal;
+          idxAreaResp = arFinal;
+          break;
+        }
+      }
+
+      if (filaHeader === -1) {
+        return { ok: false, items: [], faltantes: mejoresFaltantes, muestra: obtenerMuestraEncabezados(matrix) };
+      }
+
+      const vistos = new Set();
+      const items = [];
+      for (let r = filaHeader + 1; r < matrix.length; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        const tema = String(fila[idxTema] ?? "").trim();
+        const temario = String(fila[idxTemario] ?? "").trim();
+        const categoria = String(fila[idxCategoria] ?? "").trim();
+        const area_responsable = String(fila[idxAreaResp] ?? "").trim();
+        if (!tema) continue;
+
+        const clave = `${normalizarTexto(tema)}|${normalizarTexto(temario)}|${normalizarTexto(categoria)}|${normalizarTexto(area_responsable)}`;
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+        items.push({ tema, temario, categoria, area_responsable });
+      }
+
+      return { ok: true, items, faltantes: [], muestra: [] };
+    }
+
+    function importarExcelTemas(ev) {
+      const inputEl = ev.target;
+      const file = inputEl.files[0];
+      if (!file) return;
+
+      actualizarProgresoTemas(5, "Iniciando carga...");
+      const reader = new FileReader();
+
+      reader.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const pctLectura = (e.loaded / e.total) * 35;
+          actualizarProgresoTemas(pctLectura, "Leyendo archivo Excel...");
+        }
+      };
+
+      reader.onload = async (e) => {
+        try {
+          actualizarProgresoTemas(40, "Buscando columnas de Temas...");
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+
+          actualizarProgresoTemas(45, "Extrayendo Tema, Temario, Categoría y Área Responsable...");
+          let resultado = { ok: false, items: [], faltantes: ["Tema", "Temario", "Categoría", "Área Responsable"], muestra: [] };
+          for (const sheetName of wb.SheetNames) {
+            const matrix = hojaAMatrizConCombinadas(wb.Sheets[sheetName]);
+            const resHoja = extraerFilasTemasDesdeMatriz(matrix);
+            if (resHoja.ok) {
+              resultado = resHoja;
+              break;
+            }
+            if (resHoja.faltantes.length < resultado.faltantes.length || resultado.muestra.length === 0) {
+              resultado = resHoja;
+            }
+          }
+
+          if (!resultado.ok) {
+            const detFalt = resultado.faltantes.length ? `\nFaltan: ${resultado.faltantes.join(", ")}` : "";
+            const detMuestra = resultado.muestra.length ? `\nEncabezados detectados: ${resultado.muestra.join(" | ")}` : "";
+            alert(`No se reconocieron los 4 encabezados requeridos (Tema, Temario, Categoría y Área Responsable).${detFalt}${detMuestra}`);
+            return;
+          }
+
+          const { items } = resultado;
+          if (items.length === 0) {
+            alert("Se detectaron los 4 encabezados requeridos, pero no hay filas con datos para cargar.");
+            return;
+          }
+
+          const tamanoLote = 100;
+          const totalLotes = Math.ceil(items.length / tamanoLote);
+          let totalInsertados = 0;
+          let totalActualizados = 0;
+          let servidorDesactualizado = false;
+
+          for (let i = 0; i < totalLotes; i++) {
+            const lote = items.slice(i * tamanoLote, (i + 1) * tamanoLote);
+            const pctLote = 45 + (((i + 1) / totalLotes) * 50);
+            actualizarProgresoTemas(pctLote, `Subiendo lote ${i + 1} de ${totalLotes}...`);
+
+            const res = await fetch("/api/maestros/temas", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(lote)
+            });
+
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || "Error al guardar Temas en el servidor");
+            }
+
+            const resp = await res.json().catch(() => ({}));
+            if (resp.insertados === undefined && resp.actualizados === undefined) {
+              servidorDesactualizado = true;
+            } else {
+              totalInsertados += (resp.insertados || 0);
+              totalActualizados += (resp.actualizados || 0);
+            }
+          }
+
+          actualizarProgresoTemas(100, `Completado (${totalInsertados} nuevos, ${totalActualizados} actualizados)`);
+          await cargarMaestrosServidor();
+          if (servidorDesactualizado) {
+            alert("⚠️ El servidor (server.py) aún está ejecutando una versión anterior que no guarda Categoría ni Área Responsable.\nReinicie 'python server.py' (Ctrl+C y vuelva a iniciarlo) y vuelva a cargar el Excel.");
+          } else {
+            alert(`✅ Temas procesados: ${totalInsertados} nuevos y ${totalActualizados} actualizados (${items.length} registros únicos leídos del Excel).`);
+          }
+        } catch (err) {
+          actualizarProgresoTemas(100, "Error en la carga");
+          alert("❌ No se pudo completar la carga de Temas: " + err.message);
+        } finally {
+          ocultarProgresoTemas();
+          inputEl.value = "";
+        }
+      };
+
+      reader.onerror = () => {
+        alert("Error al leer el archivo Excel.");
+        ocultarProgresoTemas();
+        inputEl.value = "";
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function actualizarProgresoDas(porcentaje, mensaje = "Cargando DAS...") {
+      const box = document.getElementById("estadoCargaDas");
+      const pctEl = document.getElementById("porcentajeDas");
+      const txtEl = document.getElementById("textoEstadoDas");
+      const barEl = document.getElementById("barraProgresoDas");
+
+      const pctClamp = Math.min(100, Math.max(0, Math.round(porcentaje)));
+      box.classList.remove("hidden");
+      pctEl.textContent = `${pctClamp}%`;
+      txtEl.textContent = mensaje;
+      barEl.style.width = `${pctClamp}%`;
+    }
+
+    function ocultarProgresoDas() {
+      setTimeout(() => {
+        document.getElementById("estadoCargaDas").classList.add("hidden");
+        document.getElementById("barraProgresoDas").style.width = "0%";
+        document.getElementById("porcentajeDas").textContent = "0%";
+      }, 1500);
+    }
+
+    function extraerFilasDasDesdeMatriz(matrix) {
+      if (!Array.isArray(matrix) || matrix.length === 0) {
+        return { ok: false, items: [], faltantes: ["Departamento", "Área", "Sección"], muestra: [] };
+      }
+
+      let filaHeader = -1;
+      let idxDep = -1;
+      let idxArea = -1;
+      let idxSec = -1;
+      let mejorConteo = -1;
+      let mejoresFaltantes = ["Departamento", "Área", "Sección"];
+
+      const maxScan = Math.min(matrix.length, 40);
+      for (let r = 0; r < maxScan; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        let d = -1, a = -1, s = -1;
+        for (let c = 0; c < fila.length; c++) {
+          const colNorm = normalizarEncabezadoExcel(fila[c]);
+          if (!colNorm) continue;
+          if ((colNorm === "departamento" || colNorm === "departamentos" || colNorm === "depto" || colNorm === "dpto") && d === -1) {
+            d = c;
+          } else if ((colNorm === "area" || colNorm === "areas") && a === -1) {
+            a = c;
+          } else if ((colNorm === "seccion" || colNorm === "secciones" || colNorm === "secc") && s === -1) {
+            s = c;
+          }
+        }
+        const encontrados = [d !== -1, a !== -1, s !== -1].filter(Boolean).length;
+        if (encontrados > mejorConteo) {
+          mejorConteo = encontrados;
+          mejoresFaltantes = [];
+          if (d === -1) mejoresFaltantes.push("Departamento");
+          if (a === -1) mejoresFaltantes.push("Área");
+          if (s === -1) mejoresFaltantes.push("Sección");
+        }
+        if (d !== -1 && a !== -1 && s !== -1) {
+          filaHeader = r;
+          idxDep = d;
+          idxArea = a;
+          idxSec = s;
+          break;
+        }
+      }
+
+      if (filaHeader === -1) {
+        return { ok: false, items: [], faltantes: mejoresFaltantes, muestra: obtenerMuestraEncabezados(matrix) };
+      }
+
+      const vistos = new Set();
+      const items = [];
+      for (let r = filaHeader + 1; r < matrix.length; r++) {
+        const fila = matrix[r];
+        if (!Array.isArray(fila)) continue;
+        const departamento = String(fila[idxDep] ?? "").trim();
+        const area = String(fila[idxArea] ?? "").trim();
+        const seccion = String(fila[idxSec] ?? "").trim();
+        if (!departamento) continue;
+
+        const clave = `${normalizarTexto(departamento)}|${normalizarTexto(area)}|${normalizarTexto(seccion)}`;
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+        items.push({ departamento, area, seccion });
+      }
+
+      return { ok: true, items, faltantes: [], muestra: [] };
+    }
+
+    function importarExcelDas(ev) {
+      const inputEl = ev.target;
+      const file = inputEl.files[0];
+      if (!file) return;
+
+      actualizarProgresoDas(5, "Iniciando carga...");
+      const reader = new FileReader();
+
+      reader.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const pctLectura = (e.loaded / e.total) * 35;
+          actualizarProgresoDas(pctLectura, "Leyendo archivo Excel...");
+        }
+      };
+
+      reader.onload = async (e) => {
+        try {
+          actualizarProgresoDas(40, "Buscando columnas DAS...");
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+
+          actualizarProgresoDas(45, "Extrayendo Departamento, Área y Sección...");
+          let resultado = { ok: false, items: [], faltantes: ["Departamento", "Área", "Sección"], muestra: [] };
+          for (const sheetName of wb.SheetNames) {
+            const matrix = hojaAMatrizConCombinadas(wb.Sheets[sheetName]);
+            const resHoja = extraerFilasDasDesdeMatriz(matrix);
+            if (resHoja.ok) {
+              resultado = resHoja;
+              break;
+            }
+            if (resHoja.faltantes.length < resultado.faltantes.length || resultado.muestra.length === 0) {
+              resultado = resHoja;
+            }
+          }
+
+          if (!resultado.ok) {
+            const detFalt = resultado.faltantes.length ? `\nFaltan: ${resultado.faltantes.join(", ")}` : "";
+            const detMuestra = resultado.muestra.length ? `\nEncabezados detectados: ${resultado.muestra.join(" | ")}` : "";
+            alert(`No se reconocieron los 3 encabezados requeridos (Departamento, Área y Sección).${detFalt}${detMuestra}`);
+            return;
+          }
+
+          const { items } = resultado;
+          if (items.length === 0) {
+            alert("Se detectaron los encabezados Departamento, Área y Sección, pero no hay filas con datos para cargar.");
+            return;
+          }
+
+          const tamanoLote = 100;
+          const totalLotes = Math.ceil(items.length / tamanoLote);
+          let totalInsertados = 0;
+
+          for (let i = 0; i < totalLotes; i++) {
+            const lote = items.slice(i * tamanoLote, (i + 1) * tamanoLote);
+            const pctLote = 45 + (((i + 1) / totalLotes) * 50);
+            actualizarProgresoDas(pctLote, `Subiendo lote ${i + 1} de ${totalLotes}...`);
+
+            const res = await fetch("/api/maestros/das", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(lote)
+            });
+
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || "Error al guardar DAS en el servidor");
+            }
+
+            const resp = await res.json().catch(() => ({}));
+            totalInsertados += (resp.insertados ?? lote.length);
+          }
+
+          actualizarProgresoDas(100, `Completado (${totalInsertados} nuevos de ${items.length})`);
+          await cargarMaestrosServidor();
+          alert(`✅ Cargados ${totalInsertados} registros DAS nuevos (${items.length} combinaciones únicas leídas del Excel).`);
+        } catch (err) {
+          actualizarProgresoDas(100, "Error en la carga");
+          alert("❌ No se pudo completar la carga de DAS: " + err.message);
+        } finally {
+          ocultarProgresoDas();
+          inputEl.value = "";
+        }
+      };
+
+      reader.onerror = () => {
+        alert("Error al leer el archivo Excel.");
+        ocultarProgresoDas();
+        inputEl.value = "";
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function cargarUsuariosServidor() {
+      const res = await fetch("/api/usuarios");
+      const users = await res.json();
+      document.getElementById("tablaUsuariosBody").innerHTML = users.map(u => `
+        <tr class="border-b"><td class="p-2 font-bold">${u.username}</td><td class="p-2">${u.nombre_completo}</td><td class="p-2">${u.rol}</td><td class="p-2">${u.username !== 'admin' ? `<button onclick="eliminarUsuario(${u.id})" class="text-red-600 underline">Eliminar</button>` : 'Principal'}</td></tr>
+      `).join("");
+    }
+
+    async function crearUsuarioReal() {
+      const username = document.getElementById("newUsername").value;
+      const password = document.getElementById("newPassword").value;
+      const nombre_completo = document.getElementById("newFullName").value;
+      const rol = document.getElementById("newRole").value;
+      const res = await fetch("/api/usuarios", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ admin_user: usuarioActual.username, username, password, nombre_completo, rol }) });
+      if (res.ok) { alert("Usuario creado"); cargarUsuariosServidor(); } else { const err = await res.json(); alert(err.detail); }
+    }
+
+    async function eliminarUsuario(id) {
+      await fetch(`/api/usuarios/${id}`, { method: "DELETE" });
+      cargarUsuariosServidor();
+    }
+
+    function initCanvas(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      ctx.lineWidth = 2; ctx.strokeStyle = "#000";
+      let drawing = false;
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
+      };
+      const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+      const end = () => { drawing = false; };
+      canvas.addEventListener("mousedown", start); canvas.addEventListener("mousemove", move); window.addEventListener("mouseup", end);
+      canvas.addEventListener("touchstart", start, { passive: false }); canvas.addEventListener("touchmove", move, { passive: false }); canvas.addEventListener("touchend", end);
+    }
+
+    function limpiarCanvas(canvasId) {
+      const c = document.getElementById(canvasId);
+      c.getContext("2d").clearRect(0, 0, c.width, c.height);
+    }
+
+    function calcularHoras() {
+      const ini = document.getElementById("regHoraInicio").value;
+      const fin = document.getElementById("regHoraTermino").value;
+      if (ini && fin) {
+        const [h1, m1] = ini.split(":").map(Number);
+        const [h2, m2] = fin.split(":").map(Number);
+        const diff = ((h2 * 60 + m2) - (h1 * 60 + m1)) / 60;
+        if (diff > 0) document.getElementById("regTotalHoras").value = diff.toFixed(2);
+      }
+    }
+
+    function agregarAsistente() {
+      if (asistentesActuales.length >= 40) return alert("Máximo 40 participantes.");
+      const dni = document.getElementById("asistDni").value.trim();
+      const nombres = document.getElementById("asistNombres").value.trim();
+      const cargo = document.getElementById("asistCargo").value.trim();
+      const firma = document.getElementById("canvasFirmaAsistente").toDataURL("image/png");
+      if (!dni || !nombres || !cargo) return alert("Complete los datos del participante.");
+      asistentesActuales.push({ dni, nombres, cargo, firma });
+      document.getElementById("asistDni").value = "";
+      document.getElementById("asistNombres").value = "";
+      document.getElementById("asistCargo").value = "";
+      limpiarCanvas("canvasFirmaAsistente");
+      renderTablaAsistentes();
+    }
+
+    function eliminarAsistente(idx) {
+      asistentesActuales.splice(idx, 1);
+      renderTablaAsistentes();
+    }
+
+    function renderTablaAsistentes() {
+      const total = asistentesActuales.length;
+      document.getElementById("contadorAsistentes").textContent = total;
+      document.getElementById("infoTotalCapacitados").value = total;
+      document.getElementById("tablaAsistentesBody").innerHTML = asistentesActuales.map((a, i) => `
+        <tr>
+          <td class="border p-2 text-center">${i + 1}</td>
+          <td class="border p-2">${a.dni}</td>
+          <td class="border p-2">${a.nombres}</td>
+          <td class="border p-2">${a.cargo}</td>
+          <td class="border p-2 text-center"><img src="${a.firma}" class="h-8 mx-auto"/></td>
+          <td class="border p-2 text-center"><button type="button" onclick="eliminarAsistente(${i})" class="text-red-600 underline">Quitar</button></td>
+        </tr>`).join("");
+    }
+
+    function cargarFirmaEnCanvas(canvasId, dataUrl) {
+      limpiarCanvas(canvasId);
+      if (!dataUrl) return;
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+      img.src = dataUrl;
+    }
+
+    function editarRegistroHistorial(id) {
+      if (!esAdmin()) return alert("Solo el administrador puede editar actas.");
+      const reg = registrosServidor.find(r => r.id === id);
+      if (!reg) return;
+
+      registroEditandoId = reg.id;
+      registroEditandoEmpresa = normalizarEmpresa(reg.empresa || empresaSeleccionada);
+      programacionActivaId = null;
+
+      document.getElementById("regCodigoActa").value = reg.codigo_acta || "";
+      document.getElementById("regTema").value = reg.tema || "";
+      document.getElementById("regTemario").value = reg.temario || "";
+      document.getElementById("regActividad").value = reg.actividad || "Capacitación";
+      document.getElementById("regAccionCorrectiva").value = reg.accion_correctiva || "NO";
+      document.getElementById("regModalidad").value = reg.modalidad || "Interna";
+      document.getElementById("regTipo").value = reg.tipo || "Técnica";
+
+      const cats = Array.isArray(reg.categorias) ? reg.categorias : [];
+      document.querySelectorAll("input[name='regCat']").forEach(chk => {
+        chk.checked = cats.includes(chk.value);
+      });
+      document.getElementById("regOtrosCat").value = reg.otros_cat || "";
+
+      document.getElementById("regFecha").value = reg.fecha || "";
+      document.getElementById("regHoraInicio").value = reg.hora_inicio || "";
+      document.getElementById("regHoraTermino").value = reg.hora_termino || "";
+      document.getElementById("regTotalHoras").value = reg.total_horas || "";
+
+      document.getElementById("regSede").value = reg.sede || "";
+      document.getElementById("regDepartamento").value = reg.departamento || "";
+      document.getElementById("regArea").value = reg.area || "";
+      document.getElementById("regSeccion").value = reg.seccion || "";
+      document.getElementById("regZona").value = reg.zona || "";
+      document.getElementById("regGrupoObjetivo").value = reg.grupo_objetivo || "";
+      document.getElementById("regCultivo").value = reg.cultivo || "Arándano";
+      document.getElementById("regUnidad").value = reg.unidad || "Campo";
+
+      document.getElementById("regExpDni").value = reg.expositor_dni || "";
+      document.getElementById("regExpNombre").value = reg.expositor_nombre || "";
+      document.getElementById("regExpInstitucion").value = reg.expositor_institucion || "";
+      document.getElementById("regExpCargo").value = reg.expositor_cargo || "";
+      cargarFirmaEnCanvas("canvasFirmaExpositor", reg.expositor_firma);
+
+      asistentesActuales = JSON.parse(JSON.stringify(reg.asistentes || []));
+      renderTablaAsistentes();
+
+      const infoEmp = EMPRESAS_INFO[registroEditandoEmpresa] || EMPRESAS_INFO[empresaSeleccionada];
+      if (infoEmp) {
+        document.getElementById("infoRuc").value = reg.fiscal_ruc || infoEmp.ruc;
+        document.getElementById("infoRazonSocial").value = reg.fiscal_razon || infoEmp.razon;
+        document.getElementById("infoDireccion").value = reg.fiscal_direccion || infoEmp.direccion;
+        document.getElementById("infoActividad").value = reg.fiscal_actividad || infoEmp.actividad;
+      }
+
+      fotoEvidenciaBase64 = reg.evidencia_foto || "";
+      fotoEvidenciaTimestamp = reg.evidencia_timestamp || "";
+      if (fotoEvidenciaBase64) {
+        document.getElementById("previewEvidenciaImg").src = fotoEvidenciaBase64;
+        document.getElementById("previewEvidenciaTimestamp").textContent = fotoEvidenciaTimestamp;
+        document.getElementById("previewEvidenciaContainer").classList.remove("hidden");
+        document.getElementById("btnAbrirCamara").classList.add("hidden");
+      } else {
+        document.getElementById("previewEvidenciaContainer").classList.add("hidden");
+        document.getElementById("btnAbrirCamara").classList.remove("hidden");
+      }
+
+      document.getElementById("lblCodigoActaEditando").textContent = reg.codigo_acta;
+      document.getElementById("bannerEdicionRegistro").classList.remove("hidden");
+      document.getElementById("btnGuardarRegistro").textContent = "💾 Actualizar Acta en Servidor y Regenerar PDF";
+
+      switchTab("tabRegistro");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelarEdicionRegistro(volverAHistorial = false) {
+      registroEditandoId = null;
+      registroEditandoEmpresa = null;
+
+      const banner = document.getElementById("bannerEdicionRegistro");
+      if (banner) banner.classList.add("hidden");
+      const btnGuardar = document.getElementById("btnGuardarRegistro");
+      if (btnGuardar) btnGuardar.textContent = "💾 Guardar Registro en Servidor y Generar Acta PDF";
+
+      const form = document.getElementById("formCapacitacion");
+      if (form) form.reset();
+      document.querySelectorAll("input[name='regCat']").forEach(chk => { chk.checked = false; });
+
+      asistentesActuales = [];
+      renderTablaAsistentes();
+      limpiarCanvas("canvasFirmaExpositor");
+      limpiarCanvas("canvasFirmaAsistente");
+
+      fotoEvidenciaBase64 = "";
+      fotoEvidenciaTimestamp = "";
+      const previewEvid = document.getElementById("previewEvidenciaContainer");
+      if (previewEvid) previewEvid.classList.add("hidden");
+      const btnCam = document.getElementById("btnAbrirCamara");
+      if (btnCam) btnCam.classList.remove("hidden");
+
+      if (empresaSeleccionada && EMPRESAS_INFO[empresaSeleccionada]) {
+        const info = EMPRESAS_INFO[empresaSeleccionada];
+        document.getElementById("infoRuc").value = info.ruc;
+        document.getElementById("infoRazonSocial").value = info.razon;
+        document.getElementById("infoDireccion").value = info.direccion;
+        document.getElementById("infoActividad").value = info.actividad;
+      }
+
+      if (volverAHistorial) {
+        switchTab("tabHistorial");
+      }
+    }
+
+    async function eliminarRegistroHistorial(id) {
+      if (!esAdmin()) return alert("Solo el administrador puede eliminar actas.");
+      const reg = registrosServidor.find(r => r.id === id);
+      const etiqueta = reg ? reg.codigo_acta : `#${id}`;
+      if (!confirm(`¿Está seguro de eliminar permanentemente el acta "${etiqueta}"?\nEsta acción no se puede deshacer.`)) {
+        return;
+      }
+
+      try {
+        const qs = `admin_user=${encodeURIComponent(usuarioActual.username)}`;
+        let res = await fetch(`/api/registros/${id}?${qs}`, { method: "DELETE", cache: "no-store" });
+        if (res.status === 405) {
+          res = await fetch(`/api/registros/${id}/eliminar?${qs}`, { method: "POST", cache: "no-store" });
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          if (res.status === 404 && (err.detail === "Not Found" || !err.detail)) {
+            return alert("El servidor (server.py) está ejecutando una versión anterior sin la ruta de eliminación.\nReinicie 'python server.py' (Ctrl+C y vuelva a iniciarlo) e intente nuevamente.");
+          }
+          return alert(`No se pudo eliminar el acta (HTTP ${res.status}): ${err.detail || "Error desconocido"}`);
+        }
+
+        if (registroEditandoId === id) {
+          cancelarEdicionRegistro(false);
+        }
+
+        registrosServidor = registrosServidor.filter(r => r.id !== id);
+        renderKPIsGraficos();
+        await cargarDatosServidor();
+        alert(`🗑️ Acta "${etiqueta}" eliminada correctamente.`);
+      } catch (e) {
+        alert("Error de conexión al eliminar el acta: " + e.message);
+      }
+    }
+
+    document.getElementById("formCapacitacion").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (asistentesActuales.length === 0) return alert("Agregue al menos 1 participante.");
+      if (!fotoEvidenciaBase64) return alert("Debe abrir la cámara y capturar la foto de evidencia en tiempo real.");
+
+      const categorias = Array.from(document.querySelectorAll("input[name='regCat']:checked")).map(c => c.value);
+      const payload = {
+        empresa: registroEditandoId ? (registroEditandoEmpresa || empresaSeleccionada) : empresaSeleccionada,
+        programacion_id: registroEditandoId ? null : programacionActivaId,
+        codigo_acta: document.getElementById("regCodigoActa").value.trim(),
+        tema: document.getElementById("regTema").value.trim(),
+        temario: document.getElementById("regTemario").value.trim(),
+        actividad: document.getElementById("regActividad").value,
+        accion_correctiva: document.getElementById("regAccionCorrectiva").value,
+        modalidad: document.getElementById("regModalidad").value,
+        tipo: document.getElementById("regTipo").value,
+        categorias,
+        otros_cat: document.getElementById("regOtrosCat").value.trim(),
+        fecha: document.getElementById("regFecha").value,
+        hora_inicio: document.getElementById("regHoraInicio").value,
+        hora_termino: document.getElementById("regHoraTermino").value,
+        total_horas: document.getElementById("regTotalHoras").value,
+        sede: document.getElementById("regSede").value.trim(),
+        departamento: document.getElementById("regDepartamento").value.trim(),
+        area: document.getElementById("regArea").value.trim(),
+        seccion: document.getElementById("regSeccion").value.trim(),
+        zona: document.getElementById("regZona").value.trim(),
+        grupo_objetivo: document.getElementById("regGrupoObjetivo").value.trim(),
+        cultivo: document.getElementById("regCultivo").value,
+        unidad: document.getElementById("regUnidad").value,
+        expositor_nombre: document.getElementById("regExpNombre").value.trim(),
+        expositor_institucion: document.getElementById("regExpInstitucion").value.trim(),
+        expositor_dni: document.getElementById("regExpDni").value.trim(),
+        expositor_cargo: document.getElementById("regExpCargo").value.trim(),
+        expositor_firma: document.getElementById("canvasFirmaExpositor").toDataURL("image/png"),
+        evidencia_foto: fotoEvidenciaBase64,
+        evidencia_timestamp: fotoEvidenciaTimestamp,
+        asistentes: asistentesActuales,
+        creado_por: usuarioActual.username,
+        fiscal_total_cap: document.getElementById("infoTotalCapacitados").value,
+        fiscal_ruc: document.getElementById("infoRuc").value.trim(),
+        fiscal_razon: document.getElementById("infoRazonSocial").value.trim(),
+        fiscal_direccion: document.getElementById("infoDireccion").value.trim(),
+        fiscal_actividad: document.getElementById("infoActividad").value.trim()
+      };
+
+      if (registroEditandoId !== null) {
+        if (!esAdmin()) return alert("Solo el administrador puede actualizar actas.");
+        const res = await fetch(`/api/registros/${registroEditandoId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, admin_user: usuarioActual.username })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          return alert("Error: " + (err.detail || "No se pudo actualizar el acta"));
+        }
+
+        alert("✅ Acta actualizada correctamente. Generando PDF actualizado...");
+        generarActaPdf(payload);
+        await cargarDatosServidor();
+        cancelarEdicionRegistro(true);
+        return;
+      }
+
+      const res = await fetch("/api/registros", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) { const err = await res.json(); return alert("Error: " + err.detail); }
+
+      if (programacionActivaId) {
+        const cap = programacionesData.find(x => x.id === programacionActivaId);
+        if (cap) cap.estado = "EJECUTADO";
+        programacionActivaId = null;
+      }
+
+      alert("✅ Registro guardado en servidor. Generando PDF oficial...");
+      generarActaPdf(payload);
+      cargarDatosServidor();
+    });
+
+    function dibujarEvidenciaEnCanvas(base64Src, callback) {
+      const canvas = document.getElementById("pdfEvidenciaCanvas");
+      const ctx = canvas.getContext("2d");
+      const maxW = 520;
+      const maxH = 300;
+
+      canvas.width = maxW;
+      canvas.height = maxH;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (!base64Src) {
+        if (callback) callback();
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        const natW = img.naturalWidth || img.width || 640;
+        const natH = img.naturalHeight || img.height || 480;
+        const ratio = Math.min(maxW / natW, maxH / natH);
+        const drawW = Math.round(natW * ratio);
+        const drawH = Math.round(natH * ratio);
+        const offsetX = Math.round((maxW - drawW) / 2);
+        const offsetY = Math.round((maxH - drawH) / 2);
+
+        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+        if (callback) callback();
+      };
+      img.onerror = () => {
+        if (callback) callback();
+      };
+      img.src = base64Src;
+    }
+
+    function esperarImagenesCargadas(container, callback) {
+      const imgs = Array.from(container.querySelectorAll("img"));
+      if (imgs.length === 0) return callback();
+      let pendientes = imgs.length;
+      const done = () => {
+        pendientes -= 1;
+        if (pendientes <= 0) callback();
+      };
+      imgs.forEach((img) => {
+        if (img.complete) {
+          done();
+        } else {
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+        }
+      });
+    }
+
+    function generarActaPdf(reg) {
+      const empKey = normalizarEmpresa(reg.empresa);
+      const info = EMPRESAS_INFO[empKey];
+      const selloSvg = generarSelloVB(empKey);
+
+      document.getElementById("pdfLogoP1").innerHTML = info.logo;
+      document.getElementById("pdfLogoP2").innerHTML = info.logo;
+      document.getElementById("pdfSelloVb1").innerHTML = selloSvg;
+
+      document.getElementById("pdfCodigoActa").textContent = reg.codigo_acta;
+      document.getElementById("pdfCodigoActa2").textContent = reg.codigo_acta;
+      document.getElementById("pdfTema").textContent = reg.tema;
+      document.getElementById("pdfTemario").textContent = reg.temario;
+
+      const mark = (id, cond) => document.getElementById(id).textContent = cond ? "X" : "";
+      mark("chkInd", reg.actividad === "Inducción");
+      mark("chkCap", reg.actividad === "Capacitación");
+      mark("chkEnt", reg.actividad === "Entrenamiento");
+      mark("chkSim", reg.actividad === "Simulacro");
+      mark("chkCha", reg.actividad === "Charla");
+      mark("chkAcSi", reg.accion_correctiva === "SI");
+      mark("chkAcNo", reg.accion_correctiva === "NO");
+      mark("chkModInt", reg.modalidad === "Interna");
+      mark("chkModInh", reg.modalidad === "Inhouse");
+      mark("chkTipAud", reg.tipo === "Auditoría");
+      mark("chkTipTec", reg.tipo === "Técnica");
+      mark("chkTipHab", reg.tipo === "Habilidades blandas");
+      mark("chkTipOtr", reg.tipo === "Otros");
+
+      const cats = reg.categorias || [];
+      mark("chkCatSst", cats.includes("SEGURIDAD Y SALUD EN EL TRABAJO"));
+      mark("chkCatBrc", cats.includes("BRCGS"));
+      mark("chkCatGlo", cats.includes("GLOBALG.A.P."));
+      mark("chkCatFsm", cats.includes("FSMA"));
+      mark("chkCatHac", cats.includes("HACCP"));
+      mark("chkCatAmb", cats.includes("GESTIÓN AMBIENTAL"));
+      mark("chkCatRsp", cats.includes("RESPONSABILIDAD SOCIAL"));
+      mark("chkCatTec", cats.includes("PROCESO TÉCNICO"));
+      document.getElementById("pdfOtrosCat").textContent = reg.otros_cat || "";
+
+      document.getElementById("pdfFecha").textContent = reg.fecha;
+      document.getElementById("pdfHoraIni").textContent = reg.hora_inicio;
+      document.getElementById("pdfHoraFin").textContent = reg.hora_termino;
+      document.getElementById("pdfTotalHoras").textContent = reg.total_horas;
+      document.getElementById("pdfSede").textContent = reg.sede;
+      document.getElementById("pdfDep").textContent = reg.departamento;
+      document.getElementById("pdfArea").textContent = reg.area;
+      document.getElementById("pdfSec").textContent = reg.seccion;
+      document.getElementById("pdfZona").textContent = reg.zona;
+      document.getElementById("pdfGrupo").textContent = reg.grupo_objetivo;
+
+      mark("chkCulAra", reg.cultivo === "Arándano");
+      mark("chkUniCam", reg.unidad === "Campo");
+      mark("chkUniPac", reg.unidad === "Packing");
+
+      const listaAsist = reg.asistentes || [];
+      const totalAsist = listaAsist.length;
+      const buildOnlyRegisteredRows = (sliceStart, sliceEnd) => {
+        const subset = listaAsist.slice(sliceStart, sliceEnd);
+        return subset.map((a, idx) => `
+          <tr>
+            <td style="text-align:center;">${sliceStart + idx + 1}</td>
+            <td>${a.dni}</td>
+            <td>${a.nombres}</td>
+            <td>${a.cargo}</td>
+            <td style="text-align:center; height:18px;"><img src="${a.firma}" style="max-height:16px; margin:0 auto;"/></td>
+          </tr>`).join("");
+      };
+
+      const secPag2 = document.getElementById("pdfSeccionPag2");
+      if (totalAsist <= 13) {
+        document.getElementById("pdfPagLabel1").textContent = "1";
+        document.getElementById("pdfTablaP1").innerHTML = buildOnlyRegisteredRows(0, 13);
+        secPag2.classList.add("hidden");
+      } else {
+        document.getElementById("pdfPagLabel1").textContent = "1";
+        document.getElementById("pdfTablaP1").innerHTML = buildOnlyRegisteredRows(0, 13);
+        document.getElementById("pdfTablaP2").innerHTML = buildOnlyRegisteredRows(13, 40);
+        secPag2.classList.remove("hidden");
+      }
+
+      document.getElementById("pdfExpNom1").textContent = reg.expositor_nombre;
+      document.getElementById("pdfExpInst1").textContent = reg.expositor_institucion;
+      document.getElementById("pdfExpDni1").textContent = reg.expositor_dni;
+      document.getElementById("pdfExpCar1").textContent = reg.expositor_cargo;
+      document.getElementById("pdfExpFirma1").src = reg.expositor_firma;
+      document.getElementById("pdfTotalCap").textContent = reg.fiscal_total_cap || totalAsist;
+
+      document.getElementById("pdfRazonSocial").textContent = reg.fiscal_razon || info.razon;
+      document.getElementById("pdfRuc").textContent = reg.fiscal_ruc || info.ruc;
+      document.getElementById("pdfDireccion").textContent = reg.fiscal_direccion || info.direccion;
+      document.getElementById("pdfActividadEmp").textContent = reg.fiscal_actividad || info.actividad;
+
+      document.getElementById("pdfCodigoActaEvid").textContent = reg.codigo_acta;
+      document.getElementById("pdfTemaEvid").textContent = reg.tema;
+      document.getElementById("pdfEvidenciaTs").textContent = reg.evidencia_timestamp || "";
+
+      const wrapper = document.getElementById("pdfRenderWrapper");
+      const pdfElement = document.getElementById("actaPdfContent");
+      wrapper.classList.remove("hidden");
+
+      dibujarEvidenciaEnCanvas(reg.evidencia_foto, () => {
+        esperarImagenesCargadas(pdfElement, () => {
+          const opt = {
+            margin: [4, 4, 4, 4],
+            filename: `GDH-CD-001_${empKey}_${reg.codigo_acta}.pdf`,
+            image: { type: "jpeg", quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, allowTaint: true, scrollY: 0 },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+            pagebreak: { mode: ["css", "legacy"] }
+          };
+
+          html2pdf()
+            .set(opt)
+            .from(pdfElement)
+            .save()
+            .then(() => {
+              wrapper.classList.add("hidden");
+            })
+            .catch((err) => {
+              console.error(err);
+              wrapper.classList.add("hidden");
+              alert("No se pudo descargar el PDF: " + err.message);
+            });
+        });
+      });
+    }
+  </script>
+</body>
+</html>
