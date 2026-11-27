@@ -498,6 +498,24 @@ def serve_logo_pob():
     return FileResponse(BASE_DIR / "pob.png", media_type="image/png")
 
 
+@app.get("/manifest.json")
+def serve_manifest():
+    return FileResponse(
+        BASE_DIR / "manifest.json",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"}
+    )
+
+
+@app.get("/sw.js")
+def serve_service_worker():
+    return FileResponse(
+        BASE_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}
+    )
+
+
 @app.post("/api/login")
 def login(req: LoginReq):
     conn = get_db()

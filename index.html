@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SIGECAP" />
+  <link rel="manifest" href="/manifest.json" />
   <title>GDH-C&D-001 | Gestión de Capacitaciones - Surexport / POB</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -91,6 +96,27 @@
   </style>
 </head>
 <body class="text-gray-800">
+
+  <!-- BARRA GLOBAL DE CONEXIÓN / MODO OFFLINE PARA CAMPO -->
+  <div id="offlineGlobalBar" class="hidden sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b transition-colors">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="offlineStatusDot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span id="offlineStatusText">En línea</span>
+        <span id="offlineUltimaSync" class="text-[11px] opacity-80"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btnPrepararCampo" onclick="prepararDatosParaCampo()"
+          class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white text-emerald-900 border border-emerald-300 text-[11px] font-bold shadow-sm transition">
+          📥 Guardar para Campo (Offline)
+        </button>
+        <button type="button" id="btnSincronizarCola" onclick="sincronizarColaOffline(false)"
+          class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm transition">
+          🔄 Sincronizar pendientes (<span id="lblCantidadPendientesSync">0</span>)
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- =========================================================
        1. LOGIN
@@ -1319,6 +1345,347 @@
     let registroEditandoId = null;
     let registroEditandoEmpresa = null;
     let kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
+    let sincronizandoAhora = false;
+
+    // =========================================================
+    // MOTOR OFFLINE (IndexedDB + Service Worker + Sincronización)
+    // =========================================================
+    const OfflineDB = (() => {
+      const DB_NAME = "sigecap_offline_v1";
+      const DB_VERSION = 1;
+      let dbPromise = null;
+
+      function open() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+          if (!("indexedDB" in window)) return reject(new Error("IndexedDB no disponible"));
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv", { keyPath: "key" });
+            if (!db.objectStoreNames.contains("cola_programaciones")) db.createObjectStore("cola_programaciones", { keyPath: "tempId" });
+            if (!db.objectStoreNames.contains("cola_registros")) db.createObjectStore("cola_registros", { keyPath: "localId" });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        return dbPromise;
+      }
+
+      async function tx(storeName, mode, fn) {
+        const db = await open();
+        return new Promise((resolve, reject) => {
+          const t = db.transaction(storeName, mode);
+          const store = t.objectStore(storeName);
+          const req = fn(store);
+          let result;
+          if (req) {
+            req.onsuccess = () => { result = req.result; };
+            req.onerror = () => reject(req.error);
+          }
+          t.oncomplete = () => resolve(result);
+          t.onerror = () => reject(t.error);
+        });
+      }
+
+      return {
+        async getKv(key, fallback = null) {
+          try {
+            const row = await tx("kv", "readonly", (s) => s.get(key));
+            return row ? row.value : fallback;
+          } catch (_) { return fallback; }
+        },
+        async setKv(key, value) {
+          try { await tx("kv", "readwrite", (s) => s.put({ key, value })); } catch (_) {}
+        },
+        async getAllColaProg() {
+          try { return (await tx("cola_programaciones", "readonly", (s) => s.getAll())) || []; } catch (_) { return []; }
+        },
+        async addColaProg(item) {
+          await tx("cola_programaciones", "readwrite", (s) => s.put(item));
+        },
+        async removeColaProg(tempId) {
+          await tx("cola_programaciones", "readwrite", (s) => s.delete(tempId));
+        },
+        async getAllColaReg() {
+          try { return (await tx("cola_registros", "readonly", (s) => s.getAll())) || []; } catch (_) { return []; }
+        },
+        async addColaReg(item) {
+          await tx("cola_registros", "readwrite", (s) => s.put(item));
+        },
+        async removeColaReg(localId) {
+          await tx("cola_registros", "readwrite", (s) => s.delete(localId));
+        }
+      };
+    })();
+
+    async function hashTextoSeguro(texto) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch (_) {}
+      let h = 2166136261;
+      for (let i = 0; i < texto.length; i++) {
+        h ^= texto.charCodeAt(i);
+        h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+      }
+      return String(h >>> 0);
+    }
+
+    async function guardarCredencialOffline(username, password, userObj) {
+      const uname = (username || "").trim().toLowerCase();
+      const passHash = await hashTextoSeguro(`${uname}::${(password || "").trim()}`);
+      const cache = (await OfflineDB.getKv("usuarios_cache", {})) || {};
+      cache[uname] = { passHash, user: userObj, guardadoEn: new Date().toISOString() };
+      await OfflineDB.setKv("usuarios_cache", cache);
+    }
+
+    async function verificarLoginOffline(username, password) {
+      const uname = (username || "").trim().toLowerCase();
+      const passHash = await hashTextoSeguro(`${uname}::${(password || "").trim()}`);
+      const cache = (await OfflineDB.getKv("usuarios_cache", {})) || {};
+      const entry = cache[uname];
+      if (entry && entry.passHash === passHash) {
+        return entry.user;
+      }
+      return null;
+    }
+
+    function guardarSesionLocal() {
+      try {
+        if (usuarioActual) {
+          localStorage.setItem("sigecap_sesion_activa", JSON.stringify({
+            usuario: usuarioActual,
+            empresa: empresaSeleccionada || null
+          }));
+        } else {
+          localStorage.removeItem("sigecap_sesion_activa");
+        }
+      } catch (_) {}
+    }
+
+    function restaurarSesionLocal() {
+      try {
+        const raw = localStorage.getItem("sigecap_sesion_activa");
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.usuario) return false;
+        usuarioActual = parsed.usuario;
+        actualizarInfoUsuarioUI();
+        aplicarPermisosRol();
+        document.getElementById("loginView").classList.add("hidden");
+        if (parsed.empresa) {
+          seleccionarEmpresa(parsed.empresa);
+        } else {
+          document.getElementById("companySelectView").classList.remove("hidden");
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function registrarServiceWorker() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch((err) => {
+          console.warn("Service Worker no registrado:", err);
+        });
+      }
+    }
+
+    async function actualizarBarraOfflineUI() {
+      const bar = document.getElementById("offlineGlobalBar");
+      const dot = document.getElementById("offlineStatusDot");
+      const txt = document.getElementById("offlineStatusText");
+      const syncEl = document.getElementById("offlineUltimaSync");
+      const btnSync = document.getElementById("btnSincronizarCola");
+      const lblPend = document.getElementById("lblCantidadPendientesSync");
+      const btnPrep = document.getElementById("btnPrepararCampo");
+      if (!bar) return;
+
+      const [colaP, colaR, ultimaSync] = await Promise.all([
+        OfflineDB.getAllColaProg(),
+        OfflineDB.getAllColaReg(),
+        OfflineDB.getKv("ultima_sync", null)
+      ]);
+      const pendientes = colaP.length + colaR.length;
+      const online = navigator.onLine;
+
+      // Mostrar barra cuando hay sesión activa, está offline o hay pendientes por sincronizar
+      if (!usuarioActual && online && pendientes === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+
+      if (!online) {
+        bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-red-50 border-red-200 text-red-900";
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse";
+        txt.textContent = "📴 Sin conexión — Modo Campo Offline (todo se guarda en este dispositivo)";
+        if (btnPrep) btnPrep.classList.add("hidden");
+      } else if (sincronizandoAhora) {
+        bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-blue-50 border-blue-200 text-blue-900";
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse";
+        txt.textContent = "🔄 Sincronizando actas pendientes con el servidor...";
+        if (btnPrep) btnPrep.classList.add("hidden");
+      } else if (pendientes > 0) {
+        bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-amber-50 border-amber-200 text-amber-900";
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-amber-500";
+        txt.textContent = `🟡 En línea · ${pendientes} registro(s) guardado(s) en campo pendientes de subir`;
+        if (btnPrep) btnPrep.classList.toggle("hidden", !usuarioActual);
+      } else {
+        bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-emerald-50 border-emerald-200 text-emerald-900";
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-600";
+        txt.textContent = "🟢 En línea · Listo para modo campo";
+        if (btnPrep) btnPrep.classList.toggle("hidden", !usuarioActual);
+      }
+
+      if (syncEl) {
+        syncEl.textContent = ultimaSync ? `| Última copia offline: ${ultimaSync}` : "";
+      }
+      if (lblPend) lblPend.textContent = String(pendientes);
+      if (btnSync) {
+        btnSync.classList.toggle("hidden", pendientes === 0 || !online || sincronizandoAhora);
+      }
+    }
+
+    async function prepararDatosParaCampo() {
+      if (!navigator.onLine) {
+        return alert("Necesita conexión (Wi-Fi o datos) para descargar la copia más reciente antes de salir a campo.");
+      }
+      const btn = document.getElementById("btnPrepararCampo");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Descargando datos para campo...";
+      }
+      try {
+        await sincronizarColaOffline(true);
+        await Promise.all([
+          cargarMaestrosServidor(),
+          cargarDatosServidor()
+        ]);
+        const ahora = new Date().toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+        await OfflineDB.setKv("ultima_sync", ahora);
+        await actualizarBarraOfflineUI();
+        alert(
+          `✅ Dispositivo listo para trabajar SIN SEÑAL en campo.\n` +
+          `Guardado localmente:\n` +
+          `• Personal: ${(maestrosData.personal || []).length.toLocaleString("es-PE")} trabajadores\n` +
+          `• Temas: ${(maestrosData.temas || []).length.toLocaleString("es-PE")}\n` +
+          `• DAS: ${(maestrosData.das || []).length.toLocaleString("es-PE")}\n` +
+          `• Capacitaciones programadas: ${(programacionesTodas || []).length.toLocaleString("es-PE")}`
+        );
+      } catch (err) {
+        alert("No se pudo completar la descarga offline: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "📥 Guardar para Campo (Offline)";
+        }
+      }
+    }
+
+    async function sincronizarColaOffline(silencioso = false) {
+      if (sincronizandoAhora || !navigator.onLine) return;
+
+      const colaP = await OfflineDB.getAllColaProg();
+      const colaR = await OfflineDB.getAllColaReg();
+      if (colaP.length === 0 && colaR.length === 0) {
+        await actualizarBarraOfflineUI();
+        return;
+      }
+
+      sincronizandoAhora = true;
+      await actualizarBarraOfflineUI();
+
+      let subidasProg = 0;
+      let subidasReg = 0;
+      const errores = [];
+      const mapaIdsProg = {};
+
+      try {
+        // 1. Subir capacitaciones emergentes creadas sin red
+        for (const item of colaP) {
+          try {
+            const body = { ...item.payload };
+            const res = await fetch("/api/programacion", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            });
+            if (res.ok) {
+              const creada = await res.json();
+              mapaIdsProg[item.tempId] = creada.id;
+              await OfflineDB.removeColaProg(item.tempId);
+              subidasProg++;
+            } else if (res.status === 409) {
+              // Ya existía una igual en el servidor
+              await OfflineDB.removeColaProg(item.tempId);
+            } else {
+              const err = await res.json().catch(() => ({}));
+              errores.push(`Emergente "${body.tema}": ${err.detail || res.status}`);
+            }
+          } catch (e) {
+            errores.push(`Sin conexión al subir emergente "${item.payload.tema}"`);
+            break;
+          }
+        }
+
+        // 2. Subir actas de capacitación registradas sin red
+        for (const item of colaR) {
+          try {
+            const payload = { ...item.payload };
+            if (payload.programacion_id && payload.programacion_id < 0) {
+              payload.programacion_id = mapaIdsProg[payload.programacion_id] || null;
+            }
+            const res = await fetch("/api/registros", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+              await OfflineDB.removeColaReg(item.localId);
+              subidasReg++;
+            } else {
+              const err = await res.json().catch(() => ({}));
+              errores.push(`Acta "${payload.codigo_acta}": ${err.detail || res.status}`);
+            }
+          } catch (e) {
+            errores.push(`Sin conexión al subir acta "${item.payload.codigo_acta}"`);
+            break;
+          }
+        }
+
+        if (subidasProg > 0 || subidasReg > 0) {
+          const ahora = new Date().toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+          await OfflineDB.setKv("ultima_sync", ahora);
+          await cargarDatosServidor();
+        }
+
+        if (!silencioso || subidasReg > 0 || subidasProg > 0) {
+          if (errores.length === 0 && (subidasProg > 0 || subidasReg > 0)) {
+            alert(`✅ Sincronización completada: ${subidasReg} acta(s) y ${subidasProg} emergente(s) subidas al servidor.`);
+          } else if (errores.length > 0 && !silencioso) {
+            alert(`⚠️ Sincronización parcial (${subidasReg} actas, ${subidasProg} emergentes).\nPendientes con observación:\n- ${errores.join("\n- ")}`);
+          }
+        }
+      } finally {
+        sincronizandoAhora = false;
+        await actualizarBarraOfflineUI();
+      }
+    }
+
+    window.addEventListener("online", () => {
+      actualizarBarraOfflineUI();
+      if (usuarioActual) {
+        sincronizarColaOffline(true);
+      }
+    });
+    window.addEventListener("offline", () => {
+      actualizarBarraOfflineUI();
+    });
 
     document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("loginLogoContainer").innerHTML = `
@@ -1337,6 +1704,9 @@
       initCanvas("canvasFirmaAsistente");
       aplicarModoDispositivo();
       restaurarEstadoSidebar();
+      registrarServiceWorker();
+      restaurarSesionLocal();
+      actualizarBarraOfflineUI();
     });
 
     function aplicarEstadoSidebar(colapsado) {
@@ -1514,25 +1884,46 @@
       errBox.classList.add("hidden");
 
       try {
-        const res = await fetch("/api/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password })
-        });
-        if (!res.ok) throw new Error("Credenciales incorrectas");
-        usuarioActual = await res.json();
-        actualizarInfoUsuarioUI();
-        aplicarPermisosRol();
-        document.getElementById("loginView").classList.add("hidden");
-        document.getElementById("companySelectView").classList.remove("hidden");
+        if (navigator.onLine) {
+          const res = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+          });
+          if (res.status === 401) throw new Error("Credenciales incorrectas");
+          if (!res.ok) throw new Error("Error al conectar con el servidor");
+          usuarioActual = await res.json();
+          await guardarCredencialOffline(username, password, usuarioActual);
+        } else {
+          throw new TypeError("offline");
+        }
       } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove("hidden");
+        if (err && err.message === "Credenciales incorrectas") {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+          return;
+        }
+        // Respaldo de inicio de sesión offline para usuarios que ya ingresaron antes en este dispositivo
+        const userOffline = await verificarLoginOffline(username, password);
+        if (!userOffline) {
+          errBox.textContent = "Sin conexión. Para ingresar sin señal debe haber iniciado sesión al menos una vez con internet en este dispositivo.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        usuarioActual = userOffline;
       }
+
+      guardarSesionLocal();
+      actualizarInfoUsuarioUI();
+      aplicarPermisosRol();
+      actualizarBarraOfflineUI();
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("companySelectView").classList.remove("hidden");
     });
 
     function seleccionarEmpresa(emp) {
       empresaSeleccionada = normalizarEmpresa(emp);
+      guardarSesionLocal();
       kpiFiltros = { area: null, empresa: null, sede: null, mes: null };
       const info = EMPRESAS_INFO[empresaSeleccionada];
 
@@ -1557,7 +1948,7 @@
       elDir.value = info.direccion;
       elAct.value = info.actividad;
 
-      if (esAdmin()) {
+      if (esAdmin() && navigator.onLine) {
         cargarUsuariosServidor();
       }
 
@@ -1569,6 +1960,8 @@
       document.getElementById("appMainView").classList.add("hidden");
       document.getElementById("programacionView").classList.remove("hidden");
       cargarProgramacionServidor();
+      actualizarBarraOfflineUI();
+      if (navigator.onLine) sincronizarColaOffline(true);
     }
 
     function volverSeleccionEmpresa() {
@@ -1638,6 +2031,8 @@
       }
 
       actualizarInfoUsuarioUI();
+      guardarSesionLocal();
+      actualizarBarraOfflineUI();
       document.getElementById("loginView").classList.remove("hidden");
       const userInput = document.getElementById("loginUsername");
       if (userInput) userInput.focus();
@@ -1674,20 +2069,71 @@
       document.getElementById(subId).classList.remove("hidden");
     }
 
+    async function fusionarColasOfflineEnMemoria() {
+      const [colaP, colaR] = await Promise.all([
+        OfflineDB.getAllColaProg(),
+        OfflineDB.getAllColaReg()
+      ]);
+
+      // Inyectar emergentes creadas offline si aún no están en memoria
+      const idsProgs = new Set(programacionesTodas.map(p => p.id));
+      colaP.forEach(item => {
+        if (!idsProgs.has(item.tempId)) {
+          programacionesTodas.unshift({ ...item.payload, id: item.tempId, _pendiente_sync: true });
+          idsProgs.add(item.tempId);
+        }
+      });
+
+      // Marcar como EJECUTADO en memoria cualquier programación cuya acta esté en cola offline
+      const progIdsEjecOffline = new Set(colaR.map(r => r.payload && r.payload.programacion_id).filter(Boolean));
+      if (progIdsEjecOffline.size > 0) {
+        programacionesTodas.forEach(p => {
+          if (progIdsEjecOffline.has(p.id)) p.estado = "EJECUTADO";
+        });
+      }
+
+      if (empresaSeleccionada) {
+        programacionesData = programacionesTodas.filter(p => normalizarEmpresa(p.empresa) === empresaSeleccionada);
+      }
+
+      // Inyectar actas pendientes de subir en el historial visible
+      const codigosExist = new Set(registrosServidor.map(r => r.codigo_acta));
+      colaR.forEach(item => {
+        if (!codigosExist.has(item.payload.codigo_acta)) {
+          registrosServidor.unshift({
+            ...item.payload,
+            id: item.localId,
+            total_capacitados: (item.payload.asistentes || []).length,
+            _pendiente_sync: true
+          });
+          codigosExist.add(item.payload.codigo_acta);
+        }
+      });
+    }
+
     // --- PROGRAMACIÓN (MES + SEMANA 1-52 + SEDE DINÁMICA + BÚSQUEDA SOLO TEXTO) ---
     async function cargarProgramacionServidor() {
       if (!empresaSeleccionada) return;
-      try {
-        const res = await fetch("/api/programacion", { cache: "no-store" });
-        if (res.ok) {
-          programacionesTodas = await res.json();
-          programacionesData = programacionesTodas.filter(p => normalizarEmpresa(p.empresa) === empresaSeleccionada);
+      let cargoDesdeRed = false;
+      if (navigator.onLine) {
+        try {
+          const res = await fetch("/api/programacion", { cache: "no-store" });
+          if (res.ok) {
+            programacionesTodas = await res.json();
+            await OfflineDB.setKv("programaciones", programacionesTodas);
+            cargoDesdeRed = true;
+          }
+        } catch (e) {
+          console.warn("Sin red al cargar programación, usando caché local:", e);
         }
-      } catch (e) {
-        console.error("Error cargando programación:", e);
       }
+      if (!cargoDesdeRed) {
+        programacionesTodas = (await OfflineDB.getKv("programaciones", [])) || [];
+      }
+      await fusionarColasOfflineEnMemoria();
       renderListaProgramacion();
       renderKPIsGraficos();
+      actualizarBarraOfflineUI();
     }
 
     function limpiarTextoBusquedaSinFechas(rawText) {
@@ -1922,20 +2368,37 @@
         creado_por: usuarioActual ? usuarioActual.username : "sistema"
       };
 
-      const res = await fetch("/api/programacion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(nueva)
-      });
+      let creadaRaw = null;
+      let guardadaOffline = false;
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        document.getElementById("detalleDuplicadoTexto").textContent = err.detail || "No se pudo crear la capacitación.";
-        document.getElementById("alertaDuplicadoEmergente").classList.remove("hidden");
-        return;
+      if (navigator.onLine) {
+        try {
+          const res = await fetch("/api/programacion", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(nueva)
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            document.getElementById("detalleDuplicadoTexto").textContent = err.detail || "No se pudo crear la capacitación.";
+            document.getElementById("alertaDuplicadoEmergente").classList.remove("hidden");
+            return;
+          }
+          creadaRaw = await res.json();
+        } catch (errRed) {
+          guardadaOffline = true;
+        }
+      } else {
+        guardadaOffline = true;
       }
 
-      const creadaRaw = await res.json();
+      if (guardadaOffline) {
+        const tempId = -Date.now();
+        creadaRaw = { ...nueva, id: tempId, _pendiente_sync: true };
+        await OfflineDB.addColaProg({ tempId, payload: nueva, creadoEn: new Date().toISOString() });
+      }
+
       const semanaFinal = normalizarSemana(creadaRaw.semana ?? semana);
       const creada = {
         ...nueva,
@@ -1949,6 +2412,11 @@
 
       programacionesData.unshift(creada);
       programacionesTodas.unshift(creada);
+      await OfflineDB.setKv("programaciones", programacionesTodas.filter(p => !p._pendiente_sync));
+      actualizarBarraOfflineUI();
+      if (guardadaOffline) {
+        alert("📴 Sin señal: la capacitación emergente se guardó en este dispositivo y se sincronizará automáticamente al recuperar internet.");
+      }
 
       // Asegurar que los filtros actuales no oculten la tarjeta emergente recién creada
       const elTexto = document.getElementById("filtroProgTexto");
@@ -2130,22 +2598,44 @@
     }
 
     async function cargarDatosServidor() {
-      const tareas = [
-        fetch("/api/registros", { cache: "no-store" }),
-        fetch("/api/programacion", { cache: "no-store" })
-      ];
-      const [resReg, resProgTodas] = await Promise.all(tareas);
-      if (resReg && resReg.ok) {
-        registrosServidor = await resReg.json();
-      }
-      if (resProgTodas && resProgTodas.ok) {
-        programacionesTodas = await resProgTodas.json();
-        if (empresaSeleccionada) {
-          programacionesData = programacionesTodas.filter(p => normalizarEmpresa(p.empresa) === empresaSeleccionada);
-          renderListaProgramacion();
+      let okReg = false;
+      let okProg = false;
+      if (navigator.onLine) {
+        try {
+          const [resReg, resProgTodas] = await Promise.all([
+            fetch("/api/registros", { cache: "no-store" }),
+            fetch("/api/programacion", { cache: "no-store" })
+          ]);
+          if (resReg && resReg.ok) {
+            registrosServidor = await resReg.json();
+            await OfflineDB.setKv("registros", registrosServidor);
+            okReg = true;
+          }
+          if (resProgTodas && resProgTodas.ok) {
+            programacionesTodas = await resProgTodas.json();
+            await OfflineDB.setKv("programaciones", programacionesTodas);
+            okProg = true;
+          }
+          if (okReg || okProg) {
+            const ahora = new Date().toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+            await OfflineDB.setKv("ultima_sync", ahora);
+          }
+        } catch (e) {
+          console.warn("Sin conexión al actualizar datos, usando caché offline:", e);
         }
       }
+      if (!okReg) {
+        registrosServidor = (await OfflineDB.getKv("registros", [])) || [];
+      }
+      if (!okProg) {
+        programacionesTodas = (await OfflineDB.getKv("programaciones", [])) || [];
+      }
+      await fusionarColasOfflineEnMemoria();
+      if (empresaSeleccionada) {
+        renderListaProgramacion();
+      }
       renderKPIsGraficos();
+      actualizarBarraOfflineUI();
     }
 
     function escapeHtmlAttr(str) {
@@ -2637,7 +3127,8 @@
 
       document.getElementById("historialTablaBody").innerHTML = registrosServidor.length
         ? registrosServidor.map((r, idx) => {
-        const btnEditar = admin
+        const esPendSync = Boolean(r._pendiente_sync);
+        const btnEditar = (admin && !esPendSync)
           ? `<button type="button" onclick="editarRegistroHistorial(${r.id})" title="Editar acta"
                class="inline-flex items-center justify-center bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded shadow-sm transition">
                ${iconLapiz}
@@ -2647,17 +3138,20 @@
              class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 rounded text-[11px] font-bold shadow-sm transition">
              ${iconPdf}<span>PDF</span>
            </button>`;
-        const btnEliminar = admin
+        const btnEliminar = (admin && !esPendSync)
           ? `<button type="button" onclick="eliminarRegistroHistorial(${r.id})" title="Eliminar acta"
                class="inline-flex items-center justify-center bg-rose-700 hover:bg-rose-800 text-white p-1.5 rounded shadow-sm transition">
                ${iconTacho}
              </button>`
           : "";
+        const badgeSync = esPendSync
+          ? `<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">📴 Pendiente sync</span>`
+          : "";
 
         return `
-        <tr class="border-b hover:bg-gray-50">
+        <tr class="border-b hover:bg-gray-50 ${esPendSync ? 'bg-amber-50/40' : ''}">
           <td class="p-2 font-bold">${normalizarEmpresa(r.empresa)}</td>
-          <td class="p-2">${r.codigo_acta}</td>
+          <td class="p-2">${r.codigo_acta}${badgeSync}</td>
           <td class="p-2">${r.fecha}</td>
           <td class="p-2">${r.tema}</td>
           <td class="p-2">${r.departamento} - ${r.area} - ${r.seccion}</td>
@@ -2711,8 +3205,22 @@
     }
 
     async function cargarMaestrosServidor() {
-      const res = await fetch("/api/maestros", { cache: "no-store" });
-      maestrosData = await res.json();
+      let ok = false;
+      if (navigator.onLine) {
+        try {
+          const res = await fetch("/api/maestros", { cache: "no-store" });
+          if (res.ok) {
+            maestrosData = await res.json();
+            await OfflineDB.setKv("maestros", maestrosData);
+            ok = true;
+          }
+        } catch (e) {
+          console.warn("Sin red al cargar maestros, usando caché local:", e);
+        }
+      }
+      if (!ok) {
+        maestrosData = (await OfflineDB.getKv("maestros", { personal: [], temas: [], das: [] })) || { personal: [], temas: [], das: [] };
+      }
       renderTablaMaestroPersonal();
       document.getElementById("listaTemasMaestro").innerHTML = maestrosData.temas.map(t => `<option value="${t.tema}">`).join("");
       document.getElementById("tablaMaestroTemas").innerHTML = maestrosData.temas.length
@@ -3878,6 +4386,7 @@
 
       if (registroEditandoId !== null) {
         if (!esAdmin()) return alert("Solo el administrador puede actualizar actas.");
+        if (!navigator.onLine) return alert("Para editar un acta ya guardada en el servidor se requiere conexión a internet.");
         const res = await fetch(`/api/registros/${registroEditandoId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -3895,22 +4404,55 @@
         return;
       }
 
-      const res = await fetch("/api/registros", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) { const err = await res.json(); return alert("Error: " + err.detail); }
+      let guardadoOffline = false;
+      if (navigator.onLine) {
+        try {
+          const res = await fetch("/api/registros", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            return alert("Error: " + (err.detail || "No se pudo guardar el registro"));
+          }
+        } catch (errRed) {
+          guardadoOffline = true;
+        }
+      } else {
+        guardadoOffline = true;
+      }
+
+      if (guardadoOffline) {
+        const localId = -Date.now();
+        await OfflineDB.addColaReg({ localId, payload, creadoEn: new Date().toISOString() });
+        registrosServidor.unshift({
+          ...payload,
+          id: localId,
+          total_capacitados: asistentesActuales.length,
+          _pendiente_sync: true
+        });
+      }
 
       if (programacionActivaId) {
         const cap = programacionesData.find(x => x.id === programacionActivaId);
         if (cap) cap.estado = "EJECUTADO";
+        const capAll = programacionesTodas.find(x => x.id === programacionActivaId);
+        if (capAll) capAll.estado = "EJECUTADO";
         programacionActivaId = null;
       }
 
-      alert("✅ Registro guardado en servidor. Generando PDF oficial...");
-      generarActaPdf(payload);
-      cargarDatosServidor();
+      if (guardadoOffline) {
+        alert("📴 Sin señal: Acta guardada de forma segura en este dispositivo (pendiente de sincronización).\nSe subirá automáticamente cuando recupere señal. Generando PDF...");
+        generarActaPdf(payload);
+        renderListaProgramacion();
+        renderKPIsGraficos();
+        actualizarBarraOfflineUI();
+      } else {
+        alert("✅ Registro guardado en servidor. Generando PDF oficial...");
+        generarActaPdf(payload);
+        cargarDatosServidor();
+      }
     });
 
     function dibujarEvidenciaEnCanvas(base64Src, callback) {
