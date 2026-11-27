@@ -93,6 +93,142 @@
       background: #ffffff;
       box-sizing: border-box;
     }
+
+    /* =====================================================
+       ESCENA INTERACTIVA LOGIN: CAPACITADOR + PROYECTOR
+    ====================================================== */
+    #loginView {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 28% 52%, #0c221a 0%, #071410 52%, #030a08 100%);
+      transition: background 0.65s ease;
+    }
+    #loginView[data-projector="on"] {
+      background: radial-gradient(circle at 62% 48%, #0f3d2e 0%, #09241b 48%, #040f0c 100%);
+    }
+    .projector-ambient-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(ellipse 60% 55% at 68% 50%, rgba(16, 185, 129, 0.24) 0%, rgba(52, 211, 153, 0.08) 42%, transparent 72%);
+      transition: opacity 0.65s ease;
+    }
+    #loginView[data-projector="on"] .projector-ambient-glow {
+      opacity: 1;
+    }
+    .projector-clickable {
+      cursor: pointer;
+    }
+    .projector-clickable:hover .projector-chassis {
+      filter: drop-shadow(0 0 12px rgba(52, 211, 153, 0.35));
+    }
+    .trainer-arm {
+      transform-box: view-box;
+      transform-origin: 152px 168px;
+      transform: rotate(9deg);
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #loginView[data-projector="on"] .trainer-arm {
+      transform: rotate(-7deg);
+    }
+    .projector-led {
+      fill: #ef4444;
+      filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.9));
+      animation: ledPulse 1.8s ease-in-out infinite;
+    }
+    #loginView[data-projector="on"] .projector-led {
+      fill: #10b981;
+      filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.95));
+      animation: none;
+    }
+    .projector-lens-core {
+      fill: #1e293b;
+      transition: fill 0.4s ease, filter 0.4s ease;
+    }
+    #loginView[data-projector="on"] .projector-lens-core {
+      fill: #ecfdf5;
+      filter: drop-shadow(0 0 14px rgba(167, 243, 208, 0.98));
+    }
+    .projector-pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: powerRingPulse 1.8s ease-out infinite;
+    }
+    #loginView[data-projector="on"] .projector-pulse-ring {
+      opacity: 0;
+      animation: none;
+    }
+    .projector-beam-desktop {
+      transform-origin: left center;
+      transform: scaleX(0.04);
+      opacity: 0;
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+    }
+    #loginView[data-projector="on"] .projector-beam-desktop {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    .projector-beam-mobile {
+      transform-origin: top center;
+      transform: scaleY(0.05);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+    }
+    #loginView[data-projector="on"] .projector-beam-mobile {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+    .ecran-surface {
+      position: relative;
+      background: linear-gradient(180deg, #0d1714 0%, #091210 100%);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: background 0.5s ease, box-shadow 0.6s ease, border-color 0.5s ease;
+    }
+    #loginView[data-projector="on"] .ecran-surface {
+      background: #ffffff;
+      border-color: rgba(167, 243, 208, 0.75);
+      box-shadow: 0 0 75px rgba(16, 185, 129, 0.32), 0 0 28px rgba(236, 253, 245, 0.25), 0 24px 50px rgba(0, 0, 0, 0.55);
+    }
+    .ecran-standby {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    #loginView[data-projector="on"] .ecran-standby {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
+    }
+    .ecran-projected-content {
+      opacity: 0;
+      transform: scale(0.94);
+      filter: blur(6px) brightness(1.3);
+      pointer-events: none;
+      transition: opacity 0.48s ease 0.14s, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.14s, filter 0.55s ease 0.14s;
+    }
+    #loginView[data-projector="on"] .ecran-projected-content {
+      opacity: 1;
+      transform: scale(1);
+      filter: blur(0) brightness(1);
+      pointer-events: auto;
+    }
+    .hint-nudge {
+      animation: nudgeShake 0.45s ease;
+    }
+    @keyframes ledPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    @keyframes powerRingPulse {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    @keyframes nudgeShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-3px); }
+    }
   </style>
 </head>
 <body class="text-gray-800">
@@ -115,33 +251,258 @@
   </div>
 
   <!-- =========================================================
-       1. LOGIN
+       1. LOGIN INTERACTIVO (CAPACITADOR CORPORATIVO + PROYECTOR)
   ========================================================== -->
-  <div id="loginView" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
-      <div class="flex flex-col items-center mb-6">
-        <div id="loginLogoContainer" class="mb-4 flex items-center justify-center gap-2 w-full"></div>
-        <h1 class="text-3xl font-extrabold tracking-wide text-gray-900 text-center">SIGECAP - GDH</h1>
-        <p class="text-base font-medium text-gray-600 mt-1 text-center">Sistema de Gestión de Capacitaciones</p>
+  <div id="loginView" data-projector="off" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="projector-ambient-glow"></div>
+
+    <div class="relative z-10 w-full max-w-5xl flex flex-col lg:flex-row items-center justify-center">
+
+      <!-- LADO IZQUIERDO / SUPERIOR: CAPACITADOR CORPORATIVO + PROYECTOR -->
+      <div class="relative flex flex-col items-center justify-center shrink-0 w-full max-w-[360px] lg:w-[375px]">
+        <svg id="svgCapacitadorProyector" viewBox="0 0 380 390" class="w-full max-w-[330px] sm:max-w-[365px] h-auto select-none overflow-visible" aria-label="Capacitador corporativo con proyector interactivo">
+          <defs>
+            <linearGradient id="shirtGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#e2e8f0" />
+            </linearGradient>
+            <linearGradient id="pantsGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+            <linearGradient id="projBodyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f8fafc" />
+              <stop offset="62%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#94a3b8" />
+            </linearGradient>
+            <linearGradient id="standGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#475569" />
+              <stop offset="50%" stop-color="#94a3b8" />
+              <stop offset="100%" stop-color="#334155" />
+            </linearGradient>
+          </defs>
+
+          <!-- Sombra del piso -->
+          <ellipse cx="188" cy="368" rx="158" ry="13" fill="rgba(0,0,0,0.45)" />
+
+          <!-- ====== CAPACITADOR CORPORATIVO ====== -->
+          <g id="capacitadorCorporativo">
+            <!-- Piernas / Pantalón de vestir -->
+            <path d="M84 264 L76 355 L101 355 L109 275 Z" fill="url(#pantsGrad)" />
+            <path d="M117 264 L125 355 L150 355 L143 264 Z" fill="#0f172a" />
+            <!-- Zapatos formales -->
+            <path d="M74 353 L103 353 Q106 364 96 366 L69 366 Q65 360 74 353 Z" fill="#090d16" />
+            <path d="M123 353 L152 353 Q161 360 156 366 L126 366 Q121 363 123 353 Z" fill="#090d16" />
+
+            <!-- Brazo izquierdo sosteniendo carpeta GDH -->
+            <path d="M78 158 Q54 190 62 228 L79 224 Q74 195 88 172 Z" fill="url(#shirtGrad)" stroke="#cbd5e1" stroke-width="1" />
+            <!-- Mano izquierda -->
+            <circle cx="69" cy="232" r="9" fill="#eab68c" />
+            <!-- Carpeta institucional -->
+            <g transform="rotate(-8 62 238)">
+              <rect x="44" y="212" width="32" height="44" rx="4" fill="#065f46" stroke="#34d399" stroke-width="1.2" />
+              <rect x="52" y="209" width="16" height="6" rx="2" fill="#cbd5e1" />
+              <line x1="50" y1="226" x2="70" y2="226" stroke="#a7f3d0" stroke-width="1.8" stroke-linecap="round" />
+              <line x1="50" y1="234" x2="66" y2="234" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round" />
+              <line x1="50" y1="242" x2="68" y2="242" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round" />
+            </g>
+
+            <!-- Torso / Camisa corporativa blanca -->
+            <path d="M73 152 Q114 139 156 152 L162 260 L69 260 Z" fill="url(#shirtGrad)" stroke="#cbd5e1" stroke-width="1.2" />
+            <!-- Cinturón corporativo -->
+            <rect x="70" y="256" width="91" height="10" rx="3" fill="#0f172a" />
+            <rect x="109" y="257" width="13" height="8" rx="1.5" fill="#94a3b8" />
+            <rect x="112" y="259" width="7" height="4" rx="1" fill="#0f172a" />
+
+            <!-- Corbata institucional esmeralda -->
+            <polygon points="108,148 120,148 117,160 111,160" fill="#047857" />
+            <polygon points="111,160 117,160 120,238 114,248 108,238" fill="#065f46" />
+            <!-- Cuello de camisa -->
+            <polygon points="99,144 114,158 103,163 94,150" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+            <polygon points="129,144 114,158 125,163 134,150" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+
+            <!-- BOLSILLO DEL PECHO CON LOGO SUREXPORT -->
+            <g id="bolsilloSurexport">
+              <path d="M123 173 L156 173 L156 196 Q156 202 150 202 L129 202 Q123 202 123 196 Z"
+                fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+              <line x1="125" y1="177" x2="154" y2="177" stroke="#cbd5e1" stroke-width="0.9" stroke-dasharray="2 1.5" />
+              <image href="./surexport.png" x="125" y="180" width="29" height="19" preserveAspectRatio="xMidYMid meet" />
+            </g>
+
+            <!-- Brazo derecho animado (acciona el control / proyector) -->
+            <g class="trainer-arm">
+              <path d="M148 158 Q174 176 201 190 L195 206 Q168 195 145 178 Z" fill="url(#shirtGrad)" stroke="#cbd5e1" stroke-width="1" />
+              <!-- Puño de camisa -->
+              <rect x="193" y="188" width="9" height="18" rx="3" transform="rotate(24 197 197)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+              <!-- Mano + control presentador -->
+              <circle cx="206" cy="200" r="8.5" fill="#eab68c" />
+              <rect x="206" y="191" width="20" height="8" rx="3.5" transform="rotate(-12 214 195)" fill="#0f172a" stroke="#475569" stroke-width="1" />
+              <circle cx="222" cy="193" r="2" class="projector-led" />
+            </g>
+
+            <!-- Cuello y Cabeza -->
+            <rect x="105" y="126" width="18" height="22" rx="7" fill="#e5ae82" />
+            <ellipse cx="114" cy="100" rx="23" ry="27" fill="#f1c29b" />
+            <!-- Orejas -->
+            <ellipse cx="90" cy="102" rx="4.5" ry="6.5" fill="#e5ae82" />
+            <ellipse cx="138" cy="102" rx="4.5" ry="6.5" fill="#e5ae82" />
+            <!-- Cabello corporativo -->
+            <path d="M90 96 Q89 67 115 66 Q139 67 139 95 Q134 83 125 81 Q112 79 97 86 Q93 89 90 96 Z" fill="#1e293b" />
+            <!-- Cejas y ojos mirando hacia el proyector/pantalla -->
+            <path d="M103 94 Q107 91 111 94" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M119 94 Q123 91 127 94" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="108" cy="101" r="2.3" fill="#0f172a" />
+            <circle cx="124" cy="101" r="2.3" fill="#0f172a" />
+            <circle cx="109" cy="100.3" r="0.8" fill="#ffffff" />
+            <circle cx="125" cy="100.3" r="0.8" fill="#ffffff" />
+            <!-- Sonrisa amigable -->
+            <path d="M106 113 Q115 120 124 113" fill="none" stroke="#8c5434" stroke-width="2" stroke-linecap="round" />
+          </g>
+
+          <!-- ====== PROYECTOR INTERACTIVO SOBRE TRÍPODE ====== -->
+          <g id="proyectorInteractivo" class="projector-clickable" role="button" tabindex="0"
+            onclick="toggleProyectorLogin()"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProyectorLogin();}">
+
+            <!-- Trípode / Mesa de soporte -->
+            <rect x="283" y="244" width="12" height="114" rx="4" fill="url(#standGrad)" />
+            <path d="M289 316 L246 364" stroke="#475569" stroke-width="7" stroke-linecap="round" />
+            <path d="M289 316 L334 364" stroke="#334155" stroke-width="7" stroke-linecap="round" />
+            <path d="M289 322 L289 366" stroke="#64748b" stroke-width="6" stroke-linecap="round" />
+            <!-- Bandeja soporte -->
+            <rect x="228" y="241" width="122" height="9" rx="4" fill="#334155" stroke="#475569" stroke-width="1" />
+
+            <!-- Cuerpo del Proyector -->
+            <g class="projector-chassis">
+              <rect x="226" y="191" width="122" height="50" rx="11" fill="url(#projBodyGrad)" stroke="#64748b" stroke-width="1.4" />
+              <!-- Franja superior oscura -->
+              <path d="M236 191 L338 191 Q348 191 348 201 L348 204 L226 204 L226 201 Q226 191 236 191 Z" fill="#1e293b" />
+              <!-- Rejillas de ventilación -->
+              <g stroke="#64748b" stroke-width="2.2" stroke-linecap="round" opacity="0.75">
+                <line x1="242" y1="214" x2="242" y2="230" />
+                <line x1="250" y1="214" x2="250" y2="230" />
+                <line x1="258" y1="214" x2="258" y2="230" />
+                <line x1="266" y1="214" x2="266" y2="230" />
+              </g>
+              <!-- Etiqueta GDH en el cuerpo -->
+              <rect x="282" y="213" width="44" height="17" rx="4" fill="#065f46" />
+              <text x="304" y="225" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="Segoe UI, sans-serif">GDH</text>
+
+              <!-- LED de estado (Rojo apagado / Verde encendido) -->
+              <circle cx="240" cy="198" r="3.5" class="projector-led" />
+
+              <!-- Lente del proyector apuntando a la derecha -->
+              <rect x="346" y="199" width="14" height="34" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+              <ellipse cx="360" cy="216" rx="5.5" ry="13.5" fill="#334155" stroke="#64748b" stroke-width="1.2" />
+              <ellipse cx="361" cy="216" rx="3.5" ry="9.5" class="projector-lens-core" />
+
+              <!-- Botón de encendido superior + anillo animado -->
+              <circle cx="289" cy="187" r="14" fill="none" stroke="#34d399" stroke-width="2.2" class="projector-pulse-ring" />
+              <rect x="275" y="182" width="28" height="10" rx="5" fill="#10b981" stroke="#ecfdf5" stroke-width="1.3" />
+              <!-- Símbolo Power -->
+              <circle cx="289" cy="187" r="2.6" fill="none" stroke="#ffffff" stroke-width="1.3" />
+            </g>
+          </g>
+        </svg>
+
+        <!-- Botón / indicador debajo del proyector -->
+        <button type="button" id="btnToggleProyector" onclick="toggleProyectorLogin()"
+          class="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border transition shadow-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/50">
+          <span id="iconToggleProyector" class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+          <span id="txtToggleProyector">Haz clic para encender el proyector</span>
+        </button>
+
+        <!-- Haz de luz vertical solo para móviles/tablets -->
+        <div class="lg:hidden w-full max-w-[300px] h-10 -my-1 pointer-events-none overflow-hidden">
+          <svg viewBox="0 0 300 44" preserveAspectRatio="none" class="w-full h-full projector-beam-mobile">
+            <defs>
+              <linearGradient id="beamMobGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#ecfdf5" stop-opacity="0.08" />
+              </linearGradient>
+            </defs>
+            <polygon points="138,0 162,0 296,44 4,44" fill="url(#beamMobGrad)" />
+          </svg>
+        </div>
       </div>
 
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Usuario</label>
-          <input type="text" id="loginUsername" required placeholder="Ingrese su usuario"
-            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+      <!-- HAZ DE LUZ VOLUMÉTRICO HORIZONTAL (DESKTOP) -->
+      <div class="hidden lg:block w-28 xl:w-36 h-[460px] -ml-5 -mr-2 pointer-events-none shrink-0 z-0">
+        <svg viewBox="0 0 140 460" preserveAspectRatio="none" class="w-full h-full projector-beam-desktop">
+          <defs>
+            <linearGradient id="beamDeskGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+              <stop offset="0%" stop-color="#d1fae5" stop-opacity="0.72" />
+              <stop offset="35%" stop-color="#6ee7b7" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14" />
+            </linearGradient>
+          </defs>
+          <!-- Cono principal desde el lente (y≈235) hasta los bordes del ecran -->
+          <polygon points="0,224 140,16 140,444 0,248" fill="url(#beamDeskGrad)" />
+          <!-- Rayos internos sutiles -->
+          <polygon points="0,231 140,95 140,365 0,241" fill="rgba(255,255,255,0.12)" />
+        </svg>
+      </div>
+
+      <!-- LADO DERECHO / INFERIOR: PANTALLA / ECRAN DE PROYECCIÓN -->
+      <div class="w-full max-w-md z-10 flex flex-col items-center">
+        <!-- Carcasa superior del ecran enrollable -->
+        <div class="w-[104%] h-4 rounded-full bg-gradient-to-b from-slate-500 via-slate-700 to-slate-900 border border-slate-500/60 shadow-lg flex items-center justify-between px-3">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span class="w-16 h-1 rounded-full bg-slate-400/40"></span>
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Contraseña</label>
-          <input type="password" id="loginPassword" required placeholder="••••••••"
-            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+
+        <!-- Superficie del ecran -->
+        <div id="loginScreenSurface" class="ecran-surface rounded-b-2xl w-full p-7 sm:p-8 min-h-[430px] flex flex-col justify-center">
+
+          <!-- Estado APAGADO -->
+          <div id="ecranStandbyOverlay" onclick="indicarEncenderProyector()"
+            class="ecran-standby absolute inset-0 rounded-b-2xl flex flex-col items-center justify-center p-8 text-center cursor-pointer select-none">
+            <div class="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center mb-4 shadow-inner">
+              <svg class="w-8 h-8 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                <line x1="12" y1="2" x2="12" y2="12" />
+              </svg>
+            </div>
+            <p class="text-sm font-bold tracking-wider uppercase text-slate-400">Pantalla en espera</p>
+            <p class="text-xs text-slate-500 mt-2 max-w-[240px]">
+              Enciende el proyector para proyectar el acceso a <span class="text-emerald-400/80 font-semibold">SIGECAP - GDH</span>.
+            </p>
+          </div>
+
+          <!-- Contenido PROYECTADO (Formulario de Login) -->
+          <div class="ecran-projected-content">
+            <div class="flex flex-col items-center mb-6">
+              <div id="loginLogoContainer" class="mb-4 flex items-center justify-center gap-2 w-full"></div>
+              <h1 class="text-3xl font-extrabold tracking-wide text-gray-900 text-center">SIGECAP - GDH</h1>
+              <p class="text-base font-medium text-gray-600 mt-1 text-center">Sistema de Gestión de Capacitaciones</p>
+            </div>
+
+            <form id="loginForm" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Usuario</label>
+                <input type="text" id="loginUsername" required placeholder="Ingrese su usuario"
+                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Contraseña</label>
+                <input type="password" id="loginPassword" required placeholder="••••••••"
+                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+              </div>
+              <div id="loginError" class="text-xs text-red-600 font-medium hidden"></div>
+              <button type="submit"
+                class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition shadow">
+                Iniciar Sesión
+              </button>
+            </form>
+          </div>
         </div>
-        <div id="loginError" class="text-xs text-red-600 font-medium hidden"></div>
-        <button type="submit"
-          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg transition shadow">
-          Iniciar Sesión
-        </button>
-      </form>
+
+        <!-- Barra inferior del ecran con jalador -->
+        <div class="w-[102%] h-2.5 rounded-full bg-gradient-to-b from-slate-600 to-slate-800 shadow"></div>
+        <div class="w-4 h-3 border-2 border-slate-500 rounded-b-full -mt-0.5"></div>
+      </div>
+
     </div>
   </div>
 
@@ -1681,6 +2042,51 @@
       actualizarBarraOfflineUI();
     });
 
+    function setEstadoProyector(encendido) {
+      const loginView = document.getElementById("loginView");
+      const btn = document.getElementById("btnToggleProyector");
+      const icon = document.getElementById("iconToggleProyector");
+      const txt = document.getElementById("txtToggleProyector");
+      if (!loginView) return;
+
+      loginView.setAttribute("data-projector", encendido ? "on" : "off");
+      if (btn && icon && txt) {
+        if (encendido) {
+          btn.className = "mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border transition shadow bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border-slate-600/70";
+          icon.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-400";
+          txt.textContent = "Apagar proyector";
+        } else {
+          btn.className = "mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border transition shadow-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/50";
+          icon.className = "inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse";
+          txt.textContent = "Haz clic para encender el proyector";
+        }
+      }
+
+      if (encendido) {
+        setTimeout(() => {
+          const userInput = document.getElementById("loginUsername");
+          if (userInput && !loginView.classList.contains("hidden")) {
+            userInput.focus();
+          }
+        }, 380);
+      }
+    }
+
+    function toggleProyectorLogin() {
+      const loginView = document.getElementById("loginView");
+      if (!loginView) return;
+      const estabaEncendido = loginView.getAttribute("data-projector") === "on";
+      setEstadoProyector(!estabaEncendido);
+    }
+
+    function indicarEncenderProyector() {
+      const btn = document.getElementById("btnToggleProyector");
+      if (!btn) return;
+      btn.classList.remove("hint-nudge");
+      void btn.offsetWidth;
+      btn.classList.add("hint-nudge");
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("loginLogoContainer").innerHTML = `
         <img src="./surexport.png" alt="Surexport" onerror="this.onerror=null;this.src='/static/img/surexport.png';"
@@ -2028,9 +2434,8 @@
       actualizarInfoUsuarioUI();
       guardarSesionLocal();
       actualizarBarraOfflineUI();
+      setEstadoProyector(false);
       document.getElementById("loginView").classList.remove("hidden");
-      const userInput = document.getElementById("loginUsername");
-      if (userInput) userInput.focus();
     }
 
     function switchTab(tabId) {
