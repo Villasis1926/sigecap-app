@@ -97,19 +97,15 @@
 </head>
 <body class="text-gray-800">
 
-  <!-- BARRA GLOBAL DE CONEXIÓN / MODO OFFLINE PARA CAMPO -->
+  <!-- BARRA GLOBAL DE CONEXIÓN / MODO OFFLINE PARA CAMPO (SOLO VISIBLE SIN RED O CON PENDIENTES) -->
   <div id="offlineGlobalBar" class="hidden sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b transition-colors">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <span id="offlineStatusDot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-        <span id="offlineStatusText">En línea</span>
+        <span id="offlineStatusDot" class="inline-block w-2.5 h-2.5 rounded-full bg-red-600"></span>
+        <span id="offlineStatusText">Sin conexión — Modo Campo Offline</span>
         <span id="offlineUltimaSync" class="text-[11px] opacity-80"></span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="btnPrepararCampo" onclick="prepararDatosParaCampo()"
-          class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white text-emerald-900 border border-emerald-300 text-[11px] font-bold shadow-sm transition">
-          📥 Guardar para Campo (Offline)
-        </button>
         <button type="button" id="btnSincronizarCola" onclick="sincronizarColaOffline(false)"
           class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm transition">
           🔄 Sincronizar pendientes (<span id="lblCantidadPendientesSync">0</span>)
@@ -1482,6 +1478,7 @@
           seleccionarEmpresa(parsed.empresa);
         } else {
           document.getElementById("companySelectView").classList.remove("hidden");
+          respaldoAutomaticoParaCampo();
         }
         return true;
       } catch (_) {
@@ -1504,7 +1501,6 @@
       const syncEl = document.getElementById("offlineUltimaSync");
       const btnSync = document.getElementById("btnSincronizarCola");
       const lblPend = document.getElementById("lblCantidadPendientesSync");
-      const btnPrep = document.getElementById("btnPrepararCampo");
       if (!bar) return;
 
       const [colaP, colaR, ultimaSync] = await Promise.all([
@@ -1515,33 +1511,28 @@
       const pendientes = colaP.length + colaR.length;
       const online = navigator.onLine;
 
-      // Mostrar barra cuando hay sesión activa, está offline o hay pendientes por sincronizar
-      if (!usuarioActual && online && pendientes === 0) {
+      // En línea y sin registros pendientes: mantener la barra oculta (no perenne)
+      if (online && pendientes === 0 && !sincronizandoAhora) {
         bar.classList.add("hidden");
+        if (lblPend) lblPend.textContent = "0";
+        if (btnSync) btnSync.classList.add("hidden");
         return;
       }
+
       bar.classList.remove("hidden");
 
       if (!online) {
         bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-red-50 border-red-200 text-red-900";
         dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse";
-        txt.textContent = "📴 Sin conexión — Modo Campo Offline (todo se guarda en este dispositivo)";
-        if (btnPrep) btnPrep.classList.add("hidden");
+        txt.textContent = "Sin conexión — Modo Campo Offline (todo se guarda en este dispositivo)";
       } else if (sincronizandoAhora) {
         bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-blue-50 border-blue-200 text-blue-900";
         dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse";
-        txt.textContent = "🔄 Sincronizando actas pendientes con el servidor...";
-        if (btnPrep) btnPrep.classList.add("hidden");
+        txt.textContent = "Sincronizando actas pendientes con el servidor...";
       } else if (pendientes > 0) {
         bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-amber-50 border-amber-200 text-amber-900";
         dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-amber-500";
-        txt.textContent = `🟡 En línea · ${pendientes} registro(s) guardado(s) en campo pendientes de subir`;
-        if (btnPrep) btnPrep.classList.toggle("hidden", !usuarioActual);
-      } else {
-        bar.className = "sticky top-0 z-40 px-4 py-2 text-xs font-semibold shadow-sm border-b bg-emerald-50 border-emerald-200 text-emerald-900";
-        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-600";
-        txt.textContent = "🟢 En línea · Listo para modo campo";
-        if (btnPrep) btnPrep.classList.toggle("hidden", !usuarioActual);
+        txt.textContent = `En línea · ${pendientes} registro(s) guardado(s) en campo pendientes de subir`;
       }
 
       if (syncEl) {
@@ -1553,39 +1544,40 @@
       }
     }
 
-    async function prepararDatosParaCampo() {
-      if (!navigator.onLine) {
-        return alert("Necesita conexión (Wi-Fi o datos) para descargar la copia más reciente antes de salir a campo.");
-      }
-      const btn = document.getElementById("btnPrepararCampo");
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "⏳ Descargando datos para campo...";
-      }
+    let respaldoOfflineEnCurso = false;
+    async function respaldoAutomaticoParaCampo() {
+      if (!navigator.onLine || !usuarioActual || respaldoOfflineEnCurso) return;
+      respaldoOfflineEnCurso = true;
       try {
-        await sincronizarColaOffline(true);
-        await Promise.all([
-          cargarMaestrosServidor(),
-          cargarDatosServidor()
+        const [resMaestros, resProg, resReg] = await Promise.all([
+          fetch("/api/maestros", { cache: "no-store" }).catch(() => null),
+          fetch("/api/programacion", { cache: "no-store" }).catch(() => null),
+          fetch("/api/registros", { cache: "no-store" }).catch(() => null)
         ]);
-        const ahora = new Date().toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
-        await OfflineDB.setKv("ultima_sync", ahora);
-        await actualizarBarraOfflineUI();
-        alert(
-          `✅ Dispositivo listo para trabajar SIN SEÑAL en campo.\n` +
-          `Guardado localmente:\n` +
-          `• Personal: ${(maestrosData.personal || []).length.toLocaleString("es-PE")} trabajadores\n` +
-          `• Temas: ${(maestrosData.temas || []).length.toLocaleString("es-PE")}\n` +
-          `• DAS: ${(maestrosData.das || []).length.toLocaleString("es-PE")}\n` +
-          `• Capacitaciones programadas: ${(programacionesTodas || []).length.toLocaleString("es-PE")}`
-        );
-      } catch (err) {
-        alert("No se pudo completar la descarga offline: " + err.message);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "📥 Guardar para Campo (Offline)";
+        let guardoAlgo = false;
+        if (resMaestros && resMaestros.ok) {
+          const dataM = await resMaestros.json();
+          await OfflineDB.setKv("maestros", dataM);
+          guardoAlgo = true;
         }
+        if (resProg && resProg.ok) {
+          const dataP = await resProg.json();
+          await OfflineDB.setKv("programaciones", dataP);
+          guardoAlgo = true;
+        }
+        if (resReg && resReg.ok) {
+          const dataR = await resReg.json();
+          await OfflineDB.setKv("registros", dataR);
+          guardoAlgo = true;
+        }
+        if (guardoAlgo) {
+          const ahora = new Date().toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+          await OfflineDB.setKv("ultima_sync", ahora);
+        }
+      } catch (err) {
+        console.warn("Respaldo automático offline omitido:", err);
+      } finally {
+        respaldoOfflineEnCurso = false;
       }
     }
 
@@ -1682,7 +1674,7 @@
     window.addEventListener("online", () => {
       actualizarBarraOfflineUI();
       if (usuarioActual) {
-        sincronizarColaOffline(true);
+        sincronizarColaOffline(true).then(() => respaldoAutomaticoParaCampo());
       }
     });
     window.addEventListener("offline", () => {
@@ -1919,6 +1911,7 @@
       actualizarInfoUsuarioUI();
       aplicarPermisosRol();
       actualizarBarraOfflineUI();
+      respaldoAutomaticoParaCampo();
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("companySelectView").classList.remove("hidden");
     });

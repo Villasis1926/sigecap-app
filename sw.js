@@ -1,4 +1,4 @@
-const CACHE_VERSION = "sigecap-offline-v2";
+const CACHE_VERSION = "sigecap-offline-v3";
 const APP_SHELL_URLS = [
   "/",
   "/manifest.json",
