@@ -1,6 +1,6 @@
 {
-  "name": "SIGECAP — Sistema de Gestión de Capacitaciones",
-  "short_name": "SIGECAP",
+  "name": "SIGECAP - GDH | Sistema de Gestión de Capacitaciones",
+  "short_name": "SIGECAP - GDH",
   "description": "Control de Inducción, Capacitación y Entrenamiento en Campo (Modo Offline)",
   "start_url": "/",
   "display": "standalone",
