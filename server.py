@@ -498,6 +498,16 @@ def serve_logo_pob():
     return FileResponse(BASE_DIR / "pob.png", media_type="image/png")
 
 
+@app.get("/empresario_login.png")
+def serve_empresario_login():
+    return FileResponse(BASE_DIR / "empresario_login.png", media_type="image/png")
+
+
+@app.get("/empresario.png")
+def serve_empresario_original():
+    return FileResponse(BASE_DIR / "empresario.png", media_type="image/png")
+
+
 @app.get("/manifest.json")
 def serve_manifest():
     return FileResponse(

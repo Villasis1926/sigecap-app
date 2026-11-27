@@ -1,9 +1,10 @@
-const CACHE_VERSION = "sigecap-offline-v4";
+const CACHE_VERSION = "sigecap-offline-v5";
 const APP_SHELL_URLS = [
   "/",
   "/manifest.json",
   "/surexport.png",
-  "/pob.png"
+  "/pob.png",
+  "/empresario_login.png"
 ];
 
 const CDN_HOSTS = [
