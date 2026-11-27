@@ -810,30 +810,32 @@
               <button type="button" onclick="stopScanner()" class="mt-2 bg-red-600 text-white text-xs px-3 py-1 rounded">Cerrar Escáner</button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end bg-gray-50 p-2.5 rounded-lg border">
-              <div class="md:col-span-2">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end bg-gray-50 p-3 rounded-lg border">
+              <div class="md:col-span-2 min-w-0">
                 <label class="block text-xs font-bold text-gray-700 mb-1">DNI</label>
                 <input type="text" id="asistDni" maxlength="8" oninput="buscarPersonalPorDni()" placeholder="8 dígitos"
                   class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
               </div>
-              <div class="md:col-span-4">
+              <div class="md:col-span-3 min-w-0">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Apellidos y Nombres</label>
                 <input type="text" id="asistNombres" placeholder="Nombres"
                   class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
               </div>
-              <div class="md:col-span-3">
+              <div class="md:col-span-3 min-w-0">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Área / Cargo</label>
                 <input type="text" id="asistCargo" placeholder="Cargo"
                   class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white" />
               </div>
-              <div class="md:col-span-3">
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-xs font-bold text-gray-700">Firma Participante</label>
-                  <button type="button" onclick="limpiarCanvas('canvasFirmaAsistente')" class="text-[11px] text-red-600 underline">Limpiar</button>
-                </div>
-                <div class="flex items-center gap-2">
-                  <canvas id="canvasFirmaAsistente" width="220" height="54" class="border bg-white w-full touch-none rounded"></canvas>
-                  <button type="button" onclick="agregarAsistente()" class="shrink-0 bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-bold hover:bg-emerald-800 shadow">
+              <div class="md:col-span-4 min-w-0">
+                <div class="flex items-end gap-2 w-full min-w-0">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="text-xs font-bold text-gray-700 truncate">Firma Participante</label>
+                      <button type="button" onclick="limpiarCanvas('canvasFirmaAsistente')" class="text-[11px] text-red-600 underline shrink-0 ml-1">Limpiar</button>
+                    </div>
+                    <canvas id="canvasFirmaAsistente" width="200" height="50" class="border bg-white w-full h-[50px] block touch-none rounded"></canvas>
+                  </div>
+                  <button type="button" onclick="agregarAsistente()" class="shrink-0 bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3.5 py-2.5 rounded-lg font-bold shadow whitespace-nowrap transition">
                     + Agregar
                   </button>
                 </div>
